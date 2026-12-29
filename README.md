@@ -2,7 +2,7 @@
 
 一款回合制的台股模擬投資網頁遊戲。用 200 萬本金，在 60 個交易日內操作五檔虛構股票，目標是贏過大盤。
 
-**線上遊玩：** （部署到 GitHub Pages 後填入網址）
+**線上遊玩：** https://xuanbo0121.github.io/stock-game/　（當沖模式：https://xuanbo0121.github.io/stock-game/daytrade.html）
 
 ## 玩法
 
