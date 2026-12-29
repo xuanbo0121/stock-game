@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>股海六十天</title>
+<meta name="claude:search" content="一款回合制的台股模擬投資網頁遊戲。玩家用兩百萬本金在六十個交易日內操作五檔虛構股票，看日 K 線與每日新聞買賣，和愛嗆人的對手老王比報酬，途中會遇到人生抉擇事件、抽能力卡、解任務和成就。深色看盤軟體風格，紅漲綠跌，有漲停蓋章與彩帶特效。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Rubik:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1114;--panel:#181b20;--panel2:#22262d;--line:#2b3038;--ink:#eef0f3;--dim:#98a1ac;--up:#ff4b4b;--down:#1fc46a;--acc:#4fb4ff;--warn:#ffd23f;--ma5:#ffd23f;--ma20:#ff7ad9;--ma60:#4fb4ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:Rubik,"Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;background:var(--panel2)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--ink)}
+
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:12px max(16px,2.5vw);border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:clamp(26px,3.6vw,34px);line-height:1.05;font-weight:900}
+#dayinfo{display:flex;flex-direction:column;line-height:1.2}
+#dayinfo b{font-size:20px}
+#dayinfo span{color:var(--dim);font-size:13px}
+#prog{width:140px;height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+#prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+#index{display:flex;flex-direction:column;line-height:1.2}
+#index span{color:var(--dim);font-size:13px}
+#index b{font-size:20px}
+.hbtn{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+#next{background:var(--acc);color:#04111c;font-weight:900;font-size:18px;padding:0 22px;min-height:50px}
+#auto{padding:0 16px}
+#auto[aria-pressed=true]{background:var(--warn);color:#1b1500;font-weight:700}
+
+#tape{overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--line);font-size:14px;padding:6px 0;background:var(--bg)}
+#tape div{display:inline-block;padding-left:100%;animation:tape 40s linear infinite}
+#tape span{margin-right:36px}
+@keyframes tape{to{transform:translateX(-100%)}}
+
+main{display:grid;grid-template-columns:230px minmax(0,1fr) 340px;gap:12px;padding:12px max(16px,2.5vw) 18px;max-width:1600px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.card h2{font-size:15px;margin:0;color:var(--dim);font-weight:500}
+#list{display:flex;flex-direction:column;gap:8px}
+.stk{text-align:left;display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:10px 12px;border:2px solid transparent;background:var(--panel);border-radius:12px}
+.stk[aria-pressed=true]{border-color:var(--acc);background:var(--panel2)}
+.stk b{font-size:16px}
+.stk small{color:var(--dim);font-size:13px}
+.stk .px{text-align:right;font-size:17px;font-weight:700}
+.stk .hold{grid-column:1/-1;font-size:13px;color:var(--warn)}
+.stk .tag{grid-column:1/-1;font-size:13px;font-weight:700}
+#board{position:relative;display:flex;flex-direction:column;min-height:520px}
+#quote{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 20px;padding:12px 16px 4px}
+#qname{font-size:22px;font-weight:900;line-height:1.2}
+#qname small{display:block;color:var(--dim);font-size:13px;font-weight:400}
+#qprice{font-size:clamp(32px,4.4vw,44px);line-height:1;font-weight:700}
+#qchg{font-size:17px;font-weight:700}
+#legend{margin-left:auto;display:flex;gap:12px;font-size:13px;flex-wrap:wrap}
+#legend span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle;background:currentColor}
+#chartbox{position:relative;flex:1;min-height:360px;overflow:hidden}
+#chart{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#tip{position:absolute;top:8px;left:12px;font-size:13px;background:#000b;border-radius:8px;padding:4px 10px;pointer-events:none;display:none}
+#stamp{position:absolute;top:42%;left:50%;font-size:clamp(48px,9vw,96px);font-weight:900;border:7px solid;border-radius:18px;padding:0 26px;pointer-events:none;opacity:0;transform:translate(-50%,-50%) rotate(-12deg);background:#0f1114cc;line-height:1.3}
+#stamp.on{animation:stamp 1.8s ease-out forwards}
+@keyframes stamp{0%{opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(2.4)}14%{opacity:1;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}}
+.shake{animation:shake .5s}
+@keyframes shake{20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+
+aside{display:flex;flex-direction:column;gap:12px}
+#acct{position:relative;padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+#acct div span{display:block;color:var(--dim);font-size:13px}
+#acct div b{font-size:19px}
+#acct .big{grid-column:1/-1}
+#acct .big b{font-size:32px}
+#vs{grid-column:1/-1;font-size:14px;color:var(--dim)}
+.float{position:absolute;right:16px;top:14px;font-weight:700;font-size:20px;pointer-events:none;animation:floatUp 1.5s ease-out forwards}
+@keyframes floatUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-40px)}}
+
+#rival{padding:12px 14px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 12px;align-items:start}
+#rvface{width:64px;height:64px;grid-row:span 2}
+#rvhead{display:flex;justify-content:space-between;gap:8px;font-size:14px;align-items:baseline}
+#rvhead b{font-size:16px}
+#rvsay{position:relative;background:var(--panel2);border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.45}
+#rvsay::before{content:"";position:absolute;left:-7px;top:12px;border:7px solid transparent;border-right-color:var(--panel2);border-left:0}
+
+#order{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.qrow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:8px;align-items:center}
+#qty{text-align:center;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:18px;font-weight:700;width:100%}
+#qmax{padding:0 12px;font-size:14px}
+#ordinfo{font-size:14px;color:var(--dim);margin:0}
+.trade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#buy,#sell{min-height:58px;font-size:19px;font-weight:900}
+#buy{background:var(--up);color:#fff}
+#sell{background:var(--down);color:#04140b}
+
+#questBox{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+#quests{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#quests li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;font-size:14px;align-items:start}
+#quests li i{width:18px;height:18px;border-radius:5px;border:2px solid var(--dim);margin-top:2px;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:900;color:#04140b}
+#quests li.done i,#quests li.ok i{background:var(--down);border-color:var(--down)}
+#quests li.done span{text-decoration:line-through;color:var(--dim)}
+#quests li.fail i{border-color:var(--up);background:var(--up);color:#fff}
+#quests li.fail span{color:var(--dim)}
+#quests b{color:var(--warn);font-size:13px}
+#mycards{display:flex;flex-wrap:wrap;gap:6px}
+#mycards span{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line)}
+#mycards em{font-style:normal;color:var(--dim);font-size:13px}
+#feed{padding:12px 16px;flex:1;min-height:200px;max-height:420px;overflow:auto}
+#feed ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+#feed li{font-size:15px;line-height:1.45;padding-left:12px;border-left:3px solid var(--line)}
+#feed li.hot{border-color:var(--warn)}
+#feed li.sys{color:var(--dim)}
+#feed li.pre{border-color:var(--ma20);color:var(--ma20)}
+#feed li.good{border-color:var(--up)}
+#feed time{color:var(--dim);font-size:13px;margin-right:6px}
+
+@media(min-width:1181px){main{height:calc(100dvh - 112px);min-height:660px}#board{min-height:0}#chartbox{min-height:0}aside,#left{min-height:0;overflow-y:auto;padding-right:2px}#feed{max-height:none;min-height:220px;flex:none}}
+@media(max-width:1180px){main{grid-template-columns:minmax(0,1fr) 330px}#left{grid-column:1/-1}#list{flex-direction:row;overflow-x:auto;padding-bottom:4px}#rank{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.stk{flex:0 0 190px}}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}.hbtn{margin-left:0;width:100%}#next{flex:1}#feed{max-height:none}}
+
+#ov{position:fixed;inset:0;background:#08090bea;display:flex;padding:16px;z-index:5;overflow:auto}
+#ov[hidden]{display:none}
+.dlg{width:min(860px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,34px);margin:auto}
+.dlg h2{margin:0 0 6px;font-size:clamp(28px,4vw,42px);line-height:1.1;font-weight:900}
+.dlg>p{color:var(--dim);margin:0 0 16px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0 0 20px;padding:0;list-style:none}
+.rules li{background:var(--panel2);border-radius:12px;padding:12px 14px;font-size:15px}
+.rules li b{display:block;font-size:16px;margin-bottom:2px}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.acts button{padding:0 24px;background:var(--acc);color:#04111c;font-weight:700;min-height:50px}
+.acts button.ghost{background:var(--panel2);color:var(--ink)}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:8px}
+.pick{text-align:left;padding:0;overflow:hidden;border:2px solid var(--line);background:var(--panel2);border-radius:16px;display:flex;flex-direction:column;transition:transform .15s,border-color .15s}
+.pick:hover,.pick:focus-visible{border-color:var(--warn);transform:translateY(-4px)}
+.pick svg{width:100%;height:110px;display:block}
+.pick div{padding:12px 16px 16px}
+.pick b{font-size:20px;display:block}
+.pick span{color:var(--dim);font-size:14px}
+.life{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:center;margin-bottom:18px}
+.life svg{width:120px;height:120px}
+.life h2{margin:0 0 4px}
+.life p{margin:0;font-size:18px;line-height:1.55}
+.life small{display:block;color:var(--dim);font-size:14px;margin-bottom:4px}
+@media(max-width:520px){.life{grid-template-columns:1fr}.life svg{width:90px;height:90px}}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.choice{text-align:left;padding:14px 16px;background:var(--panel2);border:2px solid var(--line);border-radius:14px;min-height:76px;transition:transform .15s,border-color .15s}
+.choice:hover,.choice:focus-visible{border-color:var(--warn);transform:translateY(-3px)}
+.choice b{display:block;font-size:18px}
+.choice span{color:var(--dim);font-size:14px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.res div{background:var(--panel2);border-radius:12px;padding:10px 14px}
+.res span{display:block;color:var(--dim);font-size:13px}
+.res b{font-size:21px}
+#grade{font-size:clamp(40px,7vw,64px);font-weight:900;line-height:1.05;margin:2px 0 4px}
+#eqbox{position:relative;height:230px;background:var(--bg);border-radius:12px;margin:6px 0 16px}
+#eq{position:absolute;inset:0;width:100%;height:100%}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.badges span{padding:5px 12px;border-radius:99px;font-size:14px;font-weight:700;background:var(--panel2);border:1px solid var(--line);color:var(--dim)}
+.badges span.got{background:var(--warn);color:#1b1500;border-color:var(--warn)}
+.codein{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.codein input{flex:1 1 200px;height:56px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:28px;font-weight:700;letter-spacing:.3em;text-align:center;text-transform:uppercase;font-family:Rubik,sans-serif}
+.codein input:focus{border-color:var(--acc);outline:none}
+.chlist{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.chlist button{width:100%;display:flex;justify-content:space-between;align-items:center;padding:8px 14px;font-size:15px}
+.chlist b{font-family:Rubik,sans-serif;letter-spacing:.12em}
+.codetag{display:inline-block;font-family:Rubik,sans-serif;font-weight:700;letter-spacing:.15em;background:var(--panel2);border:1px dashed var(--warn);color:var(--warn);border-radius:8px;padding:0 8px}
+#share{position:fixed;inset:0;z-index:10;background:#000d;display:flex;padding:16px;overflow:auto}
+#share[hidden]{display:none}
+#share .box{margin:auto;display:flex;flex-direction:column;gap:12px;align-items:center;width:min(440px,100%)}
+#share img{width:100%;border-radius:16px;box-shadow:0 10px 40px #000}
+#share .acts{justify-content:center}
+#share small{color:var(--dim);text-align:center}
+#coach{position:fixed;inset:0;z-index:10}
+#coach[hidden]{display:none}
+#hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px #000c;border:3px solid var(--warn);transition:all .3s;pointer-events:none}
+#cbub{position:fixed;width:min(360px,calc(100vw - 24px));background:var(--panel);border:2px solid var(--warn);border-radius:16px;padding:16px 18px;box-shadow:0 10px 40px #000;transition:top .3s,left .3s}
+#cbub small{color:var(--warn);font-weight:700;font-size:13px}
+#cbub h3{margin:2px 0 6px;font-size:21px;font-weight:900}
+#cbub p{margin:0 0 14px;font-size:15px;line-height:1.6}
+#cbub .acts button{min-height:44px;padding:0 18px}
+#help{padding:0 14px}
+.lesson{background:var(--panel2);border-left:4px solid var(--warn);padding:10px 14px;border-radius:8px;font-size:15px;margin:0 0 18px}
+
+#toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(440px,92vw)}
+.toast{background:var(--panel2);border:2px solid var(--warn);border-radius:14px;padding:10px 16px;font-weight:700;box-shadow:0 10px 30px #000b;animation:tin .35s ease-out,tout .4s ease-in 3s forwards;display:flex;gap:12px;align-items:center;width:100%}
+.toast svg{flex:none;width:34px;height:34px}
+.toast small{display:block;color:var(--dim);font-weight:400;font-size:13px}
+@keyframes tin{from{transform:translateY(-24px);opacity:0}}
+@keyframes tout{to{opacity:0;transform:translateY(-12px)}}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:8;width:100%;height:100%}
+#left{display:flex;flex-direction:column;gap:12px}
+#lb{padding:12px}
+#rank{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+#rank li{display:grid;grid-template-columns:18px 28px minmax(0,1fr) auto 12px;gap:6px;align-items:center;font-size:14px;padding:4px 6px;border-radius:8px}
+#rank li.me{background:var(--panel2);outline:1px solid var(--acc)}
+#rank svg{width:28px;height:28px}
+#rank .rk{color:var(--dim);font-weight:700;text-align:center}
+#rank i{font-style:normal;font-size:10px}
+#rank .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#feed li.npc{border-color:var(--ma20)}
+#mood{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+#gauge{width:84px;height:46px}
+#moodTxt{font-size:13px;font-weight:700}
+#guess{display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px 6px 3px 10px}
+#guess span{font-size:13px;color:var(--dim)}
+#guess button{min-height:40px;padding:0 12px;font-weight:700}
+#gUp[aria-pressed=true]{background:var(--up);color:#fff}
+#gDn[aria-pressed=true]{background:var(--down);color:#04140b}
+#gStreak{font-style:normal;font-size:13px;color:var(--warn);font-weight:700}
+.tg{padding:0 12px;font-size:14px}
+.tg[aria-pressed=false]{color:var(--dim)}
+@media(max-width:1500px){#prog{display:none}}
+#banner{position:fixed;left:0;right:0;top:36%;z-index:9;padding:20px 16px;text-align:center;pointer-events:none;opacity:0;border-block:8px solid}
+#banner b{display:block;font-size:clamp(48px,10vw,104px);font-weight:900;line-height:1.05}
+#banner span{font-size:clamp(16px,2.2vw,22px);font-weight:700}
+#banner.crash{background:#04170c;color:#5dffa0;border-color:var(--down)}
+#banner.boom{background:#2a0606;color:var(--warn);border-color:var(--up)}
+#banner.on{animation:ban 3.4s ease-out forwards}
+@keyframes ban{0%{opacity:0;transform:scaleY(0)}8%{opacity:1;transform:scaleY(1.08)}14%{transform:scaleY(1)}82%{opacity:1}100%{opacity:0}}
+.career{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;background:var(--panel2);border-radius:14px;padding:12px 16px;margin:0 0 18px}
+.career .lv{grid-row:span 2;font-size:30px;font-weight:900;color:var(--warn);line-height:1}
+.career .lv small{display:block;font-size:12px;color:var(--dim);font-weight:500}
+.career b{font-size:17px}
+.career span{color:var(--dim);font-size:13px}
+.lvbar{grid-column:1/-1;height:10px;border-radius:9px;background:var(--line);overflow:hidden}
+.lvbar i{display:block;height:100%;background:var(--warn);transition:width 1.2s ease-out}
+.pick.locked{opacity:.45;cursor:not-allowed}
+.pick.locked:hover{transform:none;border-color:var(--line)}
+.pick .lock{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:var(--warn)}
+.pick .cap{display:block;font-size:14px;font-weight:700;color:var(--acc);margin:2px 0 4px}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0 0 18px}
+.node{text-align:left;padding:12px 14px;border-radius:14px;background:var(--panel2);border:2px solid var(--line);min-height:150px;display:flex;flex-direction:column;gap:2px;transition:transform .15s,border-color .15s}
+.node:hover,.node:focus-visible{border-color:var(--warn);transform:translateY(-3px)}
+.node .no{font-size:30px;font-weight:900;color:var(--acc);line-height:1.1}
+.node b{font-size:17px}
+.node small{color:var(--dim);font-size:13px;line-height:1.4}
+.node .stars{margin-top:auto}
+.node.clear{border-color:#1fc46a66}
+.node.locked{opacity:.4;cursor:not-allowed}
+.node.locked:hover{transform:none;border-color:var(--line)}
+.stars svg{width:22px;height:22px;margin-right:2px}
+.bigstars{display:flex;gap:10px;margin:6px 0 10px}
+.bigstars svg{width:64px;height:64px}
+.bigstars svg.on{animation:pop .5s ease-out backwards}
+.bigstars svg.on:nth-child(2){animation-delay:.25s}.bigstars svg.on:nth-child(3){animation-delay:.5s}
+@keyframes pop{0%{transform:scale(0) rotate(-40deg)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
+.goal{background:var(--panel2);border-radius:14px;padding:14px 16px;margin:0 0 18px}
+.goal b{display:block;font-size:20px;margin-bottom:6px}
+.goal div{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--dim)}
+.goal div svg{width:18px;height:18px}
+.probe{position:absolute;width:0;height:0;overflow:hidden}
+@media(prefers-reduced-motion:reduce){#banner.on{opacity:1}*{transition:none!important;animation:none!important}#tape div{padding-left:16px}#stamp.on{opacity:1}.toast{opacity:1}}
+</style>
+</head>
+<body>
+<header>
+  <h1>股海六十天</h1>
+  <div id="dayinfo"><b class="num">第 0 / 60 天</b><span id="date">—</span></div>
+  <div id="prog"><i></i></div>
+  <div id="index"><span>大盤指數</span><b class="num">—</b></div>
+  <div id="mood" title="市場情緒（依大盤近 10 日漲跌）"><svg id="gauge" viewBox="0 0 100 56" aria-hidden="true"></svg><span id="moodTxt">中性</span></div>
+  <div class="hbtn">
+    <div id="guess" role="group" aria-label="猜明天大盤漲跌" title="猜對 +3,000 × 連勝（最多 3 萬），猜錯 −2,000"><span>猜明天大盤</span><button id="gUp" aria-pressed="false">漲</button><button id="gDn" aria-pressed="false">跌</button><em id="gStreak"></em></div>
+    <button id="music" class="tg" aria-pressed="false">音樂</button>
+    <button id="sfx" class="tg" aria-pressed="true">音效</button>
+    <button id="help" title="新手教學">教學</button>
+    <button id="auto" aria-pressed="false">自動播放</button>
+    <button id="next">下一天 ▶</button>
+  </div>
+</header>
+<div id="tape" aria-hidden="true"><div id="tapeIn"></div></div>
+
+<main>
+  <div id="left">
+    <nav id="list" aria-label="股票清單"></nav>
+    <div id="lb" class="card"><h2>投資人排行榜</h2><ol id="rank"></ol></div>
+  </div>
+
+  <section id="board" class="card">
+    <div id="quote">
+      <div id="qname">—</div>
+      <div id="qprice" class="num">—</div>
+      <div id="qchg" class="num"></div>
+      <div id="legend"><span style="color:var(--ma5)">5 日線</span><span style="color:var(--ma20)">20 日線</span><span style="color:var(--ma60)">60 日線</span></div>
+    </div>
+    <div id="chartbox">
+      <canvas id="chart" aria-label="日 K 線圖"></canvas>
+      <div id="tip" class="num"></div>
+      <div id="stamp"></div>
+    </div>
+  </section>
+
+  <aside>
+    <div id="acct" class="card">
+      <div class="big"><span>總資產</span><b id="eqv" class="num">—</b></div>
+      <div><span>報酬率</span><b id="ret" class="num">—</b></div>
+      <div><span>可用現金</span><b id="cash" class="num">—</b></div>
+      <div id="vs"></div>
+    </div>
+
+    <div id="rival" class="card">
+      <svg id="rvface" viewBox="0 0 64 64" aria-hidden="true"></svg>
+      <div id="rvhead"><b>股市老王</b><span id="rvret" class="num">—</span></div>
+      <div id="rvsay">—</div>
+    </div>
+
+    <div id="order" class="card">
+      <h2 id="ordTitle">下單</h2>
+      <div class="qrow">
+        <button id="qminus" aria-label="減少張數">−</button>
+        <input id="qty" type="number" min="1" value="1" inputmode="numeric" aria-label="張數">
+        <button id="qplus" aria-label="增加張數">＋</button>
+        <button id="qmax">最大</button>
+      </div>
+      <p id="ordinfo">以今日收盤價成交，1 張 = 1000 股</p>
+      <div class="trade">
+        <button id="buy">買進</button>
+        <button id="sell">賣出</button>
+      </div>
+    </div>
+
+    <div id="questBox" class="card">
+      <h2 id="qTitle">本季任務（完成領獎金）</h2>
+      <ol id="quests"></ol>
+      <h2 style="margin-top:6px">我的能力卡</h2>
+      <div id="mycards"></div>
+    </div>
+
+    <div id="feed" class="card">
+      <h2>每日新聞</h2>
+      <ol id="news"></ol>
+    </div>
+  </aside>
+</main>
+
+<div id="ov"><div class="dlg" id="dlg"></div></div>
+<div id="share" hidden><div class="box"><img id="shareImg" alt="成績分享圖"><div class="acts" id="shareActs"></div><small id="shareMsg"></small></div></div>
+<div id="coach" hidden><div id="hole"></div><div id="cbub" role="dialog" aria-live="polite"></div></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="banner" aria-live="assertive"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<span class="probe" id="cUp" style="color:var(--up)"></span>
+<span class="probe" id="cDown" style="color:var(--down)"></span>
+<span class="probe" id="cLine" style="color:var(--line)"></span>
+<span class="probe" id="cDim" style="color:var(--dim)"></span>
+<span class="probe" id="cAcc" style="color:var(--acc)"></span>
+<span class="probe" id="cWarn" style="color:var(--warn)"></span>
+<span class="probe" id="cM5" style="color:var(--ma5)"></span>
+<span class="probe" id="cM20" style="color:var(--ma20)"></span>
+<span class="probe" id="cM60" style="color:var(--ma60)"></span>
+<span class="probe" id="cInk" style="color:var(--ink)"></span>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const TEST = /^#(demo|end|life|big|persona|map|stage|stagemid|tut|tut3|share|chal|chend|det)$/.test(location.hash);  // 測試模式不寫入存檔
+
+/* ================= 設定 ================= */
+let LEN = 60;
+const HIST = 80, CAPITAL = 2000000, CARD_EVERY = 15;
+const FEE = 0.001425, TAX = 0.003;
+const SAVE_KEY = 'sg-save-v3', BEST_KEY = 'sg-best-v1';
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+
+const STOCKS = [
+  {id:'b', name:'華晶半導體', sector:'半導體', beta:1.15, vol:.022, p0:[480,620]},
+  {id:'a', name:'穩達電信', sector:'電信', beta:.45, vol:.009, p0:[105,130], div:.045},
+  {id:'c', name:'飆風生技', sector:'生技', beta:.7, vol:.04, p0:[35,60]},
+  {id:'d', name:'遠航海運', sector:'航運', beta:1.1, vol:.03, p0:[60,95]},
+  {id:'e', name:'金鼎金控', sector:'金融', beta:.85, vol:.012, p0:[24,34], div:.055}
+];
+
+const MARKET_NEWS = [
+  {t:'美國 CPI 低於預期，美股大漲，台股跟進', k:.022, d:1},
+  {t:'央行意外升息半碼，市場措手不及', k:-.022, d:1},
+  {t:'外資單日買超創今年新高', k:.02, d:2},
+  {t:'地緣政治緊張升溫，避險賣壓出籠', k:-.035, d:2},
+  {t:'國際油價暴漲，市場擔心通膨回溫', k:-.016, d:1},
+  {t:'政府宣布擴大內需振興方案', k:.016, d:2},
+  {t:'美股科技股重挫，費城半導體指數大跌 4%', k:-.026, d:1},
+  {t:'聯準會暗示將降息，全球股市齊揚', k:.025, d:2},
+  {t:'外資連續賣超，融資斷頭賣壓湧現', k:-.03, d:3}
+];
+const CO_NEWS = {
+  b:[{t:'大客戶追加先進製程訂單', k:.07, d:3},{t:'傳出美國擴大晶片出口管制', k:-.06, d:2},{t:'AI 伺服器需求爆發，法人調高目標價', k:.06, d:3},{t:'新廠良率不如預期', k:-.05, d:2},{t:'財經網紅喊「目標價一千元」', k:.05, d:2, fake:'主管機關約談網紅，喊盤內容遭下架'}],
+  a:[{t:'取得 5G 頻譜標案', k:.03, d:2},{t:'主管機關要求調降資費', k:-.035, d:2},{t:'傳出與串流平台結盟', k:.025, d:1}],
+  c:[{t:'新藥取得藥證，將進入量產', k:.14, d:3},{t:'臨床三期數據不如預期', k:-.17, d:2},{t:'社群瘋傳「將被國際藥廠併購」', k:.12, d:2, fake:'公司發布重大訊息：併購傳聞純屬臆測'},{t:'與國際藥廠簽下授權合約', k:.09, d:2},{t:'網路流傳「試驗失敗」截圖', k:-.1, d:2, fake:'公司澄清：截圖為造假，試驗進度正常'}],
+  d:[{t:'紅海航線受阻，貨櫃運價狂飆', k:.12, d:3},{t:'運價指數連三週下跌', k:-.07, d:3},{t:'新船大量交付，市場憂心供過於求', k:-.06, d:2},{t:'網紅喊「航運大多頭 2.0 來了」', k:.08, d:2, fake:'運價指數公布，實際持平，市場追價力道消退'}],
+  e:[{t:'壽險子公司投資收益大增', k:.03, d:2},{t:'傳出放款呆帳增加', k:-.035, d:2},{t:'主管機關放寬配息限制', k:.025, d:1}]
+};
+
+const CARDS = [
+  {id:'insider', name:'內線小道', desc:'接下來 15 天，每天都能先看到「明天」的新聞。', art:'eye'},
+  {id:'analyst', name:'分析師報告', desc:'接下來 15 天，股票清單會顯示法人預估的方向（八成準）。', art:'chart'},
+  {id:'fee', name:'VIP 手續費', desc:'手續費從此打 2 折，頻繁進出也不心疼。', art:'coin'},
+  {id:'short', name:'融券資格', desc:'開通放空：沒有持股也能賣出，股價下跌就賺錢。', art:'down'},
+  {id:'loan', name:'融資一百萬', desc:'立刻拿到 100 萬現金，季末連本帶利還 103 萬。', art:'bank'},
+  {id:'stop', name:'停損機器人', desc:'任何部位虧損超過 8%，收盤時自動出場。', art:'shield'},
+  {id:'calm', name:'定心丸', desc:'之後大盤的利空事件，衝擊只剩一半。', art:'pill'},
+  {id:'tip', name:'明牌一支', desc:'立刻得知某一檔股票接下來 10 天的方向。', art:'star'}
+];
+
+const QUESTS = [
+  {id:'div', t:'領到一次現金股利', r:20000},
+  {id:'limit', t:'持有的股票漲停', r:30000},
+  {id:'win5', t:'完成 5 筆獲利出場', r:30000},
+  {id:'all5', t:'五檔股票都買過', r:20000},
+  {id:'beat30', t:'第 30 天時贏過大盤', r:30000},
+  {id:'rival', t:'總資產超越老王', r:30000},
+  {id:'ret10', t:'總報酬達到 +10%', r:50000},
+  {id:'bottom', t:'抄底：在 60 日低點附近買進，之後賺 10% 出場', r:40000}
+];
+
+const ACH = [
+  {id:'first', t:'第一桶金', d:'第一次獲利出場'},
+  {id:'limitUp', t:'漲停板', d:'持股漲停'},
+  {id:'limitDn', t:'跌停震撼教育', d:'持股跌停'},
+  {id:'div', t:'存股族', d:'領到股利'},
+  {id:'short', t:'空軍司令', d:'放空獲利出場'},
+  {id:'big', t:'一戰成名', d:'單筆獲利超過 10 萬'},
+  {id:'streak', t:'連紅五天', d:'總資產連續 5 天上漲'},
+  {id:'diamond', t:'鑽石手', d:'同一檔抱滿 20 天'},
+  {id:'bet', t:'賭神', d:'打賭贏了老王'},
+  {id:'ipo', t:'中籤之王', d:'抽中新股'},
+  {id:'rival', t:'打敗老王', d:'季末資產贏過老王'},
+  {id:'quest', t:'使命必達', d:'完成全部任務'},
+  {id:'champ', t:'排行榜冠軍', d:'季末排名第一'},
+  {id:'oracle', t:'神預測', d:'競猜連對 5 天'},
+  {id:'crash', t:'危機入市', d:'股災期間勇敢買進'}
+];
+
+const LESSONS = [
+  '均線向上、股價站在 20 日線之上，通常代表趨勢偏多；跌破時要提高警覺。',
+  '謠言型新聞常在幾天後被澄清，追高之前先想想消息從哪裡來。',
+  '分散持股可以降低單一事件的衝擊，但也會讓報酬向大盤靠攏。',
+  '停損是為了活下來：虧 50% 要漲 100% 才能回到原點。',
+  '跟大盤比才知道自己有沒有真的贏：大多頭時賺 5% 可能其實是輸的。',
+  '除息當天股價會扣掉股利，但持股人會拿到現金，總資產不會因此變少。',
+  '「穩賺不賠」的課程和報明牌群組，賺的通常是你的學費。'
+];
+
+const RIVAL_LINES = {
+  hello:['新來的？我在股市混了三十年，跟著我學就對了。'],
+  brag:['今天又賺一波，薪水小偷就是我。','看到沒？這就是經驗。','我這叫「趨勢交易」，你學不來的。','早上喝咖啡，下午數鈔票。'],
+  lose:['洗盤而已，主力在吃貨。','沒賣就不算賠！','這是黑天鵝，不能怪我。','我只是在等它回來……'],
+  behind:['你運氣比較好而已啦。','新手運，等著看。','哼，季末才算數。'],
+  ahead:['要不要我帶你？學費算你便宜一點。','差距越來越大囉～','年輕人，股市不是這樣玩的。'],
+  news:['這消息我昨天就知道了。','聽說是真的，我已經上車了。','新聞出來就是出貨，懂嗎？'],
+  idle:['今天盤有點悶。','我在看下一檔飆股。','少看盤，多喝茶。']
+};
+
+const PERSONAS = [
+  {id:'office', name:'上班族', lv:0, cap:2000000, desc:'沒有特殊能力，最標準的玩法。'},
+  {id:'student', name:'大學生', lv:0, cap:1000000, desc:'本金少，但手續費天生 2 折，每日競猜獎金加倍。'},
+  {id:'engineer', name:'工程師', lv:1, cap:2000000, desc:'開局就有 30 天「法人預估」，但每 10 天有 1 天要開整天的會，不能下單。'},
+  {id:'retiree', name:'退休公務員', lv:2, cap:3000000, desc:'股利加倍、內建停損機器人，但抽不到融券和融資卡。'},
+  {id:'rich', name:'富二代', lv:3, cap:5000000, desc:'錢超多！但每季必定遇到股災，評級標準也更嚴格。'}
+];
+const STAGE_KEY = 'sg-stages-v1';
+const STAGES = [
+  {name:'新手上路', desc:'多頭市場，先熟悉買進和賣出。', len:20, regime:'bull', metric:'ret', th:[0, .03, .06], goal:'報酬率大於 0%'},
+  {name:'停損的藝術', desc:'空頭來了！把虧損控制住就是勝利。', len:20, regime:'bear', metric:'ret', th:[-.03, 0, .02], goal:'虧損不超過 3%'},
+  {name:'謠言風暴', desc:'網路謠言滿天飛，追高之前想清楚。', len:25, regime:'range', rumors:5, metric:'ret', th:[0, .04, .08], goal:'報酬率大於 0%'},
+  {name:'存股之道', desc:'電信和金控都要除息，耐心領股利。', len:25, regime:'range', divs:true, metric:'ret', req:'div', th:[0, .02, .04], goal:'領到股利，且報酬率大於 0%'},
+  {name:'老王的戰帖', desc:'老王說：30 天內報酬率贏過我，我請你吃飯。', len:30, metric:'vsRival', th:[0, .03, .06], goal:'報酬率贏過老王'},
+  {name:'股災求生', desc:'第 10 天會爆發股災。你能撐過去嗎？', len:30, regime:'range', big:{day:10, type:'crash'}, metric:'vsIdx', th:[.06, .15, .2], goal:'報酬率贏大盤 6% 以上'},
+  {name:'資金狂潮', desc:'央行狂撒錢，抓住這波大行情！', len:30, regime:'bull', big:{day:8, type:'boom'}, metric:'ret', th:[.08, .15, .22], goal:'報酬率超過 8%'},
+  {name:'放空大師', desc:'空頭市場，而你已經拿到融券資格。', len:30, regime:'bear', cards:['short'], metric:'ret', th:[.04, .09, .14], goal:'報酬率超過 4%'},
+  {name:'盤整地獄', desc:'股價上上下下不知道要去哪，交易成本會慢慢吃掉你。', len:30, regime:'range', metric:'ret', th:[.03, .06, .1], goal:'報酬率超過 3%'},
+  {name:'終極挑戰', desc:'60 天，所有事件全開，拿下排行榜第一名。', len:60, metric:'rank', th:[1, .1, .2], goal:'排行榜第一名'}
+];
+const CAREER_KEY = 'sg-career-v1';
+const LV_XP = [0, 200, 600, 1200, 2000, 3200];
+const LV_TITLE = ['股市新手', '小資散戶', '中實戶', '大戶', '主力', '股市傳說'];
+const career = () => Object.assign({xp: 0, seasons: 0, ach: []}, store.get(CAREER_KEY) || {});
+const levelOf = xp => { let l = 0; LV_XP.forEach((t, i) => { if (xp >= t) l = i; }); return l; };
+const personaOf = id => PERSONAS.find(p => p.id === id) || PERSONAS[0];
+
+const NPCS = [
+  {id:'wang', name:'股市老王'},
+  {id:'auntie', name:'存股阿姨', lines:['存股就是要佛系，跌了再買。','阿姨又加碼了，晚上加菜。','年輕人不要一直進進出出啦。']},
+  {id:'kid', name:'大學生小明', lines:['我 all in 了！畢業旅行就靠它！','停損了……沒關係，我還年輕。','學貸先拿去買股票，應該沒問題吧……']},
+  {id:'guru', name:'投顧老師', lines:['這檔明天必漲停！想知道更多請加群組。','有聽有賺，沒聽沒賺！','回檔是給你上車的機會。']},
+  {id:'bot', name:'量化機器人', lines:['偵測到黃金交叉，執行買進。','死亡交叉，依紀律出場。','情緒：無。紀律：100%。']}
+];
+const npcName = id => NPCS.find(n => n.id === id).name;
+
+/* ================= 工具 ================= */
+const randn = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ri = (a, b) => Math.floor(rnd(a, b + 1));
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+const tickSize = p => p < 10 ? .01 : p < 50 ? .05 : p < 100 ? .1 : p < 500 ? .5 : p < 1000 ? 1 : 5;
+const rt = p => { const t = tickSize(p); return +(Math.round(p / t) * t).toFixed(2); };
+const limits = prev => { const t = tickSize(prev); return [+(Math.ceil(prev * .9 / t - 1e-9) * t).toFixed(2), +(Math.floor(prev * 1.1 / t + 1e-9) * t).toFixed(2)]; };
+const fmtP = p => p.toFixed(p < 50 ? 2 : p < 500 ? 1 : 0);
+const fmtN = n => Math.round(n).toLocaleString('zh-TW');
+const fmtS = n => (n > 0 ? '+' : '') + fmtN(n);
+const pct = (n, d = 2) => (n > 0 ? '+' : '') + (n * 100).toFixed(d) + '%';
+const cls = n => n > 1e-9 ? 'up' : n < -1e-9 ? 'down' : 'flat';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { if (TEST) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const stockDef = id => STOCKS.find(s => s.id === id);
+
+/* 音效 */
+let actx = null, sfxOn = store.get('sg-sfx') !== false;
+const beep = (f, ms = 90, type = 'sine', vol = .07) => { if (sfxOn) tone(f, ms, type, vol); };
+const tone = (f, ms = 90, type = 'sine', vol = .07) => {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = vol;
+    o.connect(g); g.connect(actx.destination);
+    g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + ms / 1000);
+    o.start(); o.stop(actx.currentTime + ms / 1000);
+  } catch {}
+};
+const jingle = notes => notes.forEach((f, i) => setTimeout(() => beep(f, 140, 'triangle', .07), i * 110));
+
+/* ================= 市場模擬 ================= */
+/* 挑戰碼：用種子亂數產生行情，同一組代碼就是同一盤（股價、新聞、事件、抽卡選項都一樣） */
+const CH_KEY = 'sg-ch-v1', TUT_KEY = 'sg-tut-v1';
+const CODE_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from({length: 5}, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
+const cleanCode = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const seedOf = code => { let h = 2166136261; for (const ch of code) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+let RS = null;
+function mrand() {
+  let t = (RS.rs = (RS.rs + 0x6D2B79F5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+// 在 s 的種子亂數下執行 fn；沒有種子就照常用 Math.random
+function seeded(s, fn) {
+  if (!s || s.rs == null || Math.random === mrand) return fn();
+  const mr = Math.random; RS = s; Math.random = mrand;
+  try { return fn(); } finally { Math.random = mr; }
+}
+
+const REGIMES = {bull:{mu:.0009, sig:.008}, bear:{mu:-.0009, sig:.011}, range:{mu:0, sig:.006}};
+
+function makeBar(prev, r, vol, isIndex) {
+  const lo = prev * .9, hi = prev * 1.1;
+  const c0 = clamp(prev * (1 + r), lo, hi);
+  const o0 = clamp(prev * (1 + r * .35 + randn() * vol * .3), lo, hi);
+  const h0 = clamp(Math.max(o0, c0) * (1 + Math.abs(randn()) * vol * .45), lo, hi);
+  const l0 = clamp(Math.min(o0, c0) * (1 - Math.abs(randn()) * vol * .45), lo, hi);
+  const lim = limits(prev);
+  const f = isIndex ? (x => +x.toFixed(2)) : (x => clamp(rt(x), lim[0], lim[1]));
+  const b = {o: f(o0), h: f(h0), l: f(l0), c: f(c0), v: Math.round((1 + Math.abs(r) / vol * 1.3) * rnd(.6, 1.4) * 1000)};
+  b.h = Math.max(b.h, b.o, b.c); b.l = Math.min(b.l, b.o, b.c);
+  return b;
+}
+
+function newGame(pid, stage, code) {
+  if (!code) return buildGame(pid, stage);
+  const holder = {rs: seedOf(code)};
+  const s = seeded(holder, () => buildGame(pid, stage));
+  s.rs = holder.rs; s.code = code;
+  return s;
+}
+
+function buildGame(pid, stage) {
+  const P = personaOf(pid);
+  LEN = stage ? stage.len : 60;
+  const s = {
+    len: LEN, stage: stage ? STAGES.indexOf(stage) + 1 : 0,
+    persona: P.id, cap: P.cap, divMul: 1, guessMul: 1,
+    day: 0, cash: P.cap, loan: 0, hold: {}, trades: [], news: [], sched: [],
+    cards: [], feeMul: 1, insiderTo: -1, analystTo: -1, calm: false, stop: false, short: false,
+    regime: pickOne(['bull', 'range', 'bear']), regimeLeft: ri(15, 40),
+    idx: {bars: [], eff: []}, st: {}, eq: [], sel: 'b', dates: [], pending: null, life: null, done: false,
+    rival: {cash: CAPITAL, hold: {}, eq: [CAPITAL], say: pickOne(RIVAL_LINES.hello), mood: 0, style: pickOne(['chase', 'dip'])},
+    quests: shuffle(QUESTS).slice(0, 3).map(q => ({id: q.id, st: 0})),
+    ach: [], f: {div: 0, wins: 0, bought: {}, bottom: 0, limit: 0, up: 0},
+    lifeQ: [], later: [], tipMark: null, bet: null,
+    npcs: NPCS.filter(n => n.id !== 'wang').map(n => ({id: n.id, cash: CAPITAL, hold: {}, eq: [CAPITAL], t: 0})),
+    guess: 0, gStreak: 0, rankNow: null, prevRank: null, crashTo: -1
+  };
+  const d = new Date(2026, 6, 1);
+  while (s.dates.length < HIST + LEN) {
+    if (d.getDay() % 6) s.dates.push((d.getMonth() + 1) + '/' + d.getDate());
+    d.setDate(d.getDate() + 1);
+  }
+  s.idx.bars.push({o: 20000, h: 20000, l: 20000, c: 20000, v: 1000});
+  STOCKS.forEach(def => {
+    const p = rt(rnd(...def.p0));
+    s.st[def.id] = {bars: [{o: p, h: p, l: p, c: p, v: 1000}], eff: [], trend: randn() * .0015, trendLeft: ri(10, 30)};
+  });
+  for (let i = 1; i < HIST; i++) simulate(s);
+  for (let day = 1; day <= LEN; day++) {
+    if (Math.random() < .17) s.sched.push({day, id: null, ...pickOne(MARKET_NEWS)});
+    STOCKS.forEach(def => { if (Math.random() < .06) s.sched.push({day, id: def.id, ...pickOne(CO_NEWS[def.id])}); });
+  }
+  STOCKS.forEach(def => {
+    const day = ri(Math.min(8, LEN - 6), LEN - 4);
+    const surprise = randn() * (def.vol * 2.2);
+    s.sched.push({day, id: def.id, kind: 'earn', k: surprise, d: 2,
+      t: surprise > .015 ? '公布季報，獲利大幅優於預期' : surprise < -.015 ? '公布季報，獲利不如市場預期' : '公布季報，獲利大致符合預期'});
+    if (def.div) s.sched.push({day: ri(Math.min(20, LEN - 8), LEN - 3), id: def.id, kind: 'div', k: 0, d: 1, t: '除息交易日'});
+  });
+  if (Math.random() < .6) {
+    const day = ri(Math.min(18, LEN - 10), LEN - 6);
+    s.sched.push(Math.random() < .55
+      ? {day, id: null, big: 'crash', t: '黑天鵝！海外大型金融機構倒閉，全球股災爆發', k: -.13, d: 3}
+      : {day, id: null, big: 'boom', t: '資金狂潮！央行大降息，全民瘋股市', k: .11, d: 4});
+  }
+  s.sched.slice().forEach(e => {
+    if (e.fake) s.sched.push({day: Math.min(LEN, e.day + ri(3, 6)), id: e.id, t: e.fake, k: -e.k * 1.1, d: 2});
+  });
+  s.sched.sort((a, b) => a.day - b.day);
+  // 人生事件：4 個，不跟抽卡同一天
+  const days = shuffle(Array.from({length: LEN - 8}, (_, i) => i + 4).filter(x => x % CARD_EVERY)).slice(0, Math.max(1, Math.round(LEN / 15))).sort((a, b) => a - b);
+  shuffle(LIFE.map(l => l.id)).slice(0, days.length).forEach((id, i) => s.lifeQ.push({day: days[i], id}));
+  s.eq.push(P.cap);
+  if (P.id === 'student') { s.feeMul = .2; s.guessMul = 2; }
+  if (P.id === 'engineer') s.analystTo = 30;
+  if (P.id === 'retiree') { s.stop = true; s.divMul = 2; }
+  if (stage) {
+    s.quests = [];
+    if (stage.regime) { s.regime = stage.regime; s.lock = true; }
+    if (stage.len < 60 || stage.big) s.sched = s.sched.filter(e => !e.big);
+    if (stage.big) s.sched.push(stage.big.type === 'crash'
+      ? {day: stage.big.day, id: null, big: 'crash', t: '黑天鵝！海外大型金融機構倒閉，全球股災爆發', k: -.13, d: 3}
+      : {day: stage.big.day, id: null, big: 'boom', t: '資金狂潮！央行大降息，全民瘋股市', k: .11, d: 4});
+    if (stage.rumors) {
+      const fakes = [];
+      Object.entries(CO_NEWS).forEach(([id, arr]) => arr.forEach(e => { if (e.fake) fakes.push({id, ...e}); }));
+      for (let i = 0; i < stage.rumors; i++) {
+        const f = pickOne(fakes), day = ri(2, LEN - 8);
+        s.sched.push({day, ...f});
+        s.sched.push({day: day + ri(3, 6), id: f.id, t: f.fake, k: -f.k * 1.1, d: 2});
+      }
+    }
+    if (stage.divs) {
+      s.sched = s.sched.filter(e => e.kind !== 'div');
+      s.sched.push({day: ri(8, 12), id: 'a', kind: 'div', k: 0, d: 1, t: '除息交易日'});
+      s.sched.push({day: ri(16, 22), id: 'e', kind: 'div', k: 0, d: 1, t: '除息交易日'});
+    }
+    if (stage.cards) stage.cards.forEach(c => { s.cards.push(c); if (c === 'short') s.short = true; });
+    s.sched.sort((a, b) => a.day - b.day);
+  }
+  if (P.id === 'rich') {
+    s.sched = s.sched.filter(e => !e.big);
+    s.sched.push({day: ri(18, 50), id: null, big: 'crash', t: '黑天鵝！海外大型金融機構倒閉，全球股災爆發', k: -.13, d: 3});
+    s.sched.sort((a, b) => a.day - b.day);
+  }
+  return s;
+}
+
+function simulate(s) { seeded(s, () => simStep(s)); }
+
+function simStep(s) {
+  if (!s.lock && --s.regimeLeft <= 0) {
+    s.regime = pickOne(Object.keys(REGIMES).filter(r => r !== s.regime));
+    s.regimeLeft = ri(15, 45);
+  }
+  const R = REGIMES[s.regime];
+  let iEff = -.006 * Math.log(s.idx.bars[s.idx.bars.length - 1].c / 20000);
+  s.idx.eff.forEach(e => { iEff += e.per; e.left--; });
+  s.idx.eff = s.idx.eff.filter(e => e.left > 0);
+  const rI = clamp(R.mu + R.sig * randn() + iEff, -.09, .09);
+  const ib = s.idx.bars;
+  ib.push(makeBar(ib[ib.length - 1].c, rI, R.sig, true));
+  STOCKS.forEach(def => {
+    const st = s.st[def.id];
+    if (--st.trendLeft <= 0) { st.trend = randn() * .0015; st.trendLeft = ri(10, 30); }
+    let eff = 0;
+    st.eff.forEach(e => { eff += e.per; e.left--; });
+    st.eff = st.eff.filter(e => e.left > 0);
+    const prev = st.bars[st.bars.length - 1].c;
+    const anchor = (def.p0[0] + def.p0[1]) / 2;
+    const pull = -.015 * Math.log(prev / anchor);
+    let r = def.beta * rI + st.trend + pull + def.vol * randn() + eff;
+    if (st.divGap) { r -= st.divGap; st.divGap = 0; }
+    st.bars.push(makeBar(prev, r, def.vol, false));
+  });
+}
+
+/* ================= 狀態工具 ================= */
+let S = null, autoT = null;
+
+const price = id => { const b = S.st[id].bars; return b[b.length - 1].c; };
+const prevPrice = id => { const b = S.st[id].bars; return b[b.length - 2].c; };
+const posValue = () => Object.entries(S.hold).reduce((a, [id, h]) => a + h.sh * price(id), 0);
+const shortValue = () => Object.entries(S.hold).reduce((a, [id, h]) => a + (h.sh < 0 ? -h.sh * price(id) : 0), 0);
+const equity = () => S.cash + posValue() - S.loan;
+const buyPower = () => Math.max(0, S.cash - shortValue());
+const idxRet = () => { const b = S.idx.bars; return b[b.length - 1].c / b[HIST - 1].c - 1; };
+const rivalEq = () => S.rival.cash + Object.entries(S.rival.hold).reduce((a, [id, h]) => a + h.sh * price(id), 0);
+const has = id => S.cards.includes(id);
+const myR = () => equity() / S.cap;
+const rvR = () => rivalEq() / CAPITAL;
+const busy = () => S.persona === 'engineer' && S.day % 10 === 5;
+const isLimitUp = id => price(id) >= limits(prevPrice(id))[1];
+const isLimitDn = id => price(id) <= limits(prevPrice(id))[0];
+
+function addNews(text, kind = 'sys', id = null) {
+  S.news.unshift({d: S.day, text: (id ? stockDef(id).name + '：' : '') + text, kind});
+  if (S.news.length > 90) S.news.length = 90;
+}
+
+/* ================= 特效 ================= */
+const ICON = {
+  trophy:'<svg viewBox="0 0 34 34"><path d="M9 5h16v7a8 8 0 0 1-16 0z" fill="#ffd23f"/><path d="M9 8H4v2a5 5 0 0 0 5 5M25 8h5v2a5 5 0 0 1-5 5" stroke="#ffd23f" stroke-width="2.5" fill="none"/><rect x="15" y="19" width="4" height="6" fill="#c99a1f"/><rect x="10" y="25" width="14" height="4" rx="1" fill="#c99a1f"/></svg>',
+  check:'<svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#1fc46a"/><path d="M10 17l5 5 9-10" stroke="#04140b" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  coin:'<svg viewBox="0 0 34 34"><circle cx="17" cy="18" r="13" fill="#c99a1f"/><circle cx="17" cy="16" r="13" fill="#ffd23f"/><text x="17" y="21" text-anchor="middle" font-size="14" font-weight="900" fill="#6b4c00">$</text></svg>'
+};
+function toast(title, sub, icon = 'trophy') {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = ICON[icon] + '<div>' + esc(title) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
+  $('toasts').append(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+const fx = $('fx'), fctx = fx.getContext('2d');
+let parts = [], fxOn = false;
+function confetti(n = 120, colors) {
+  if (RM.matches) return;
+  const W = innerWidth, H = innerHeight;
+  fx.width = W; fx.height = H;
+  const cols = colors || ['#ff4b4b', '#ffd23f', '#4fb4ff', '#1fc46a', '#ff7ad9', '#ffffff'];
+  for (let i = 0; i < n; i++) parts.push({x: W / 2 + rnd(-W * .3, W * .3), y: H * .25 + rnd(-40, 40), vx: rnd(-6, 6), vy: rnd(-11, -3), r: rnd(4, 8), c: pickOne(cols), a: rnd(0, 6), va: rnd(-.3, .3), life: rnd(70, 120)});
+  if (!fxOn) { fxOn = true; requestAnimationFrame(fxLoop); }
+}
+function fxLoop() {
+  fctx.clearRect(0, 0, fx.width, fx.height);
+  parts.forEach(p => {
+    p.vy += .32; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va; p.life--;
+    fctx.save(); fctx.translate(p.x, p.y); fctx.rotate(p.a);
+    fctx.globalAlpha = Math.min(1, p.life / 30);
+    fctx.fillStyle = p.c; fctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2);
+    fctx.restore();
+  });
+  parts = parts.filter(p => p.life > 0 && p.y < fx.height + 20);
+  if (parts.length) requestAnimationFrame(fxLoop);
+  else { fxOn = false; fctx.clearRect(0, 0, fx.width, fx.height); }
+}
+
+function stamp(text, color) {
+  const s = $('stamp');
+  s.textContent = text; s.style.color = color; s.style.borderColor = color;
+  s.classList.remove('on'); void s.offsetWidth; s.classList.add('on');
+}
+function shake() {
+  const b = $('board');
+  b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+}
+function floatDelta(n) {
+  if (!n) return;
+  const el = document.createElement('span');
+  el.className = 'float num ' + cls(n);
+  el.textContent = fmtS(n);
+  $('acct').append(el);
+  setTimeout(() => el.remove(), 1600);
+}
+let shownEq = null;
+function countTo(to) {
+  const el = $('eqv'), from = shownEq == null ? to : shownEq;
+  shownEq = to;
+  if (RM.matches || from === to) { el.textContent = fmtN(to); return; }
+  const t0 = performance.now();
+  const tick = t => {
+    const k = Math.min(1, (t - t0) / 500), v = from + (to - from) * (1 - (1 - k) ** 3);
+    el.textContent = fmtN(v);
+    if (k < 1 && shownEq === to) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/* ================= 任務與成就 ================= */
+function achieve(id) {
+  if (!S || S.ach.includes(id)) return;
+  S.ach.push(id);
+  const a = ACH.find(x => x.id === id);
+  toast('成就解鎖：' + a.t, a.d, 'trophy');
+  jingle([784, 988, 1319]);
+  addNews('解鎖成就「' + a.t + '」', 'good');
+}
+
+function questOK(id) {
+  const q = S.quests.find(x => x.id === id);
+  if (!q || q.st) return;
+  q.st = 1;
+  const def = QUESTS.find(x => x.id === id);
+  S.cash += def.r;
+  toast('任務完成：' + def.t, '獎金 ' + fmtN(def.r) + ' 元入帳', 'coin');
+  jingle([659, 880, 1175, 1568]);
+  confetti(90);
+  addNews('任務完成「' + def.t + '」，獎金 ' + fmtN(def.r) + ' 元', 'good');
+  if (S.quests.every(x => x.st === 1)) achieve('quest');
+}
+
+function checkQuests() {
+  const eq = equity(), ret = eq / S.cap - 1;
+  S.quests.forEach(q => {
+    if (q.st) return;
+    switch (q.id) {
+      case 'div': if (S.f.div) questOK('div'); break;
+      case 'limit': if (S.f.limit) questOK('limit'); break;
+      case 'win5': if (S.f.wins >= 5) questOK('win5'); break;
+      case 'all5': if (STOCKS.every(s => S.f.bought[s.id])) questOK('all5'); break;
+      case 'beat30':
+        if (S.day === 30) { if (ret >= idxRet()) questOK('beat30'); else { q.st = -1; addNews('任務失敗「第 30 天時贏過大盤」'); } }
+        break;
+      case 'rival': if (S.day >= 3 && myR() > rvR()) questOK('rival'); break;
+      case 'ret10': if (ret >= .1) questOK('ret10'); break;
+      case 'bottom': if (S.f.bottom) questOK('bottom'); break;
+    }
+  });
+}
+
+/* ================= 對手老王 ================= */
+function rivalAct() {
+  const R = S.rival;
+  Object.entries(R.hold).forEach(([id, h]) => {
+    const g = price(id) / h.avg - 1;
+    if (g > .12 || g < -.09 || Math.random() < .06) {
+      R.cash += h.sh * price(id) * (1 - FEE - TAX);
+      delete R.hold[id];
+    }
+  });
+  if (Math.random() < .4) {
+    const mom = STOCKS.map(def => { const b = S.st[def.id].bars, n = b.length; return [def.id, b[n - 1].c / b[n - 6].c - 1]; });
+    mom.sort((a, b) => R.style === 'chase' ? b[1] - a[1] : a[1] - b[1]);
+    const [id, m] = mom[0];
+    const ok = R.style === 'chase' ? m > .03 : m < -.05;
+    if (ok && !R.hold[id]) {
+      const p = price(id), lots = Math.floor(R.cash * .45 / (p * 1000 * (1 + FEE)));
+      if (lots >= 1) {
+        R.cash -= lots * 1000 * p * (1 + FEE);
+        R.hold[id] = {sh: lots * 1000, avg: p};
+      }
+    }
+  }
+  R.eq.push(rivalEq());
+}
+
+function rivalTalk(hadNews) {
+  const R = S.rival, n = R.eq.length;
+  const dr = R.eq[n - 1] / R.eq[n - 2] - 1;
+  const me = myR(), rv = rvR();
+  let key = null;
+  if (dr > .012) key = 'brag';
+  else if (dr < -.012) key = 'lose';
+  else if (hadNews && Math.random() < .5) key = 'news';
+  else if (Math.random() < .3) key = me > rv ? 'behind' : 'ahead';
+  else if (Math.random() < .15) key = 'idle';
+  R.mood = dr > .004 ? 1 : dr < -.004 ? -1 : (rv >= me ? 1 : 0);
+  if (key) R.say = pickOne(RIVAL_LINES[key]);
+}
+
+function face(mood) {
+  const mouth = mood > 0 ? 'M23 44 Q32 52 41 44' : mood < 0 ? 'M23 48 Q32 41 41 48' : 'M24 46 H40';
+  const sweat = mood < 0 ? '<path d="M50 20 q4 7 0 10 q-4 -3 0 -10" fill="#4fb4ff"/>' : '';
+  return '<circle cx="32" cy="34" r="24" fill="#e9b98f"/>' +
+    '<path d="M10 28 Q12 8 32 8 Q52 8 54 28 Q46 16 32 18 Q18 16 10 28" fill="#3a3a3a"/>' +
+    '<circle cx="23" cy="32" r="6.5" fill="none" stroke="#222" stroke-width="2.5"/><circle cx="41" cy="32" r="6.5" fill="none" stroke="#222" stroke-width="2.5"/><path d="M29.5 32 h5" stroke="#222" stroke-width="2.5"/>' +
+    '<circle cx="23" cy="32" r="2" fill="#222"/><circle cx="41" cy="32" r="2" fill="#222"/>' +
+    '<path d="M24 41 Q32 38 40 41" stroke="#3a3a3a" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '<path d="' + mouth + '" stroke="#7a2e1d" stroke-width="2.8" fill="none" stroke-linecap="round"/>' + sweat;
+}
+
+/* ================= NPC 與排行榜 ================= */
+const npcEq = o => o.cash + Object.entries(o.hold).reduce((a, [id, h]) => a + h.sh * price(id), 0);
+
+function npcAct(o) {
+  const sellAll = id => { const h = o.hold[id]; o.cash += h.sh * price(id) * (1 - FEE - TAX); delete o.hold[id]; };
+  const buy = (id, frac) => {
+    const p = price(id), lots = Math.floor(o.cash * frac / (p * 1000 * (1 + FEE)));
+    if (lots < 1) return false;
+    o.cash -= lots * 1000 * p * (1 + FEE);
+    const h = o.hold[id] || (o.hold[id] = {sh: 0, avg: 0});
+    h.avg = (h.avg * h.sh + p * lots * 1000) / (h.sh + lots * 1000);
+    h.sh += lots * 1000;
+    return true;
+  };
+  const gain = id => price(id) / o.hold[id].avg - 1;
+  let did = false;
+  if (o.id === 'auntie') {
+    if (S.day === 1) { buy('e', .5); buy('a', .95); did = true; }
+    else if (Math.random() < .15) { const id = pickOne(['a', 'e']); if (price(id) < prevPrice(id) * .985 && buy(id, .9)) did = true; }
+  } else if (o.id === 'kid') {
+    o.t--;
+    Object.keys(o.hold).forEach(id => { const g = gain(id); if (g > .18 || g < -.15) { sellAll(id); did = true; } });
+    if (!Object.keys(o.hold).length && o.t <= 0) { if (buy(pickOne(['c', 'd']), .97)) did = true; o.t = ri(3, 8); }
+  } else if (o.id === 'guru') {
+    o.t--;
+    Object.keys(o.hold).forEach(id => { if (o.t <= 0 || gain(id) < -.07) { sellAll(id); did = true; } });
+    if (!Object.keys(o.hold).length && Math.random() < .35) {
+      const top = STOCKS.map(d => [d.id, price(d.id) / prevPrice(d.id)]).sort((a, b) => b[1] - a[1])[0][0];
+      if (buy(top, .7)) { did = true; o.t = ri(3, 5); }
+    }
+  } else if (o.id === 'bot') {
+    STOCKS.forEach(d => {
+      const b = S.st[d.id].bars, i = b.length - 1;
+      const f0 = ma(b, 5, i), s0 = ma(b, 20, i), f1 = ma(b, 5, i - 1), s1 = ma(b, 20, i - 1);
+      if (f0 > s0 && f1 <= s1 && !o.hold[d.id]) { if (buy(d.id, .3)) did = true; }
+      else if (f0 < s0 && f1 >= s1 && o.hold[d.id]) { sellAll(d.id); did = true; }
+    });
+  }
+  o.eq.push(npcEq(o));
+  if (did && Math.random() < .55) addNews(npcName(o.id) + '：「' + pickOne(NPCS.find(n => n.id === o.id).lines) + '」', 'npc');
+}
+
+function ranking() {
+  return [{id: 'me', name: '你', eq: equity(), cap: S.cap}, {id: 'wang', name: '股市老王', eq: rivalEq(), cap: CAPITAL}]
+    .concat(S.npcs.map(o => ({id: o.id, name: npcName(o.id), eq: npcEq(o), cap: CAPITAL})))
+    .sort((a, b) => b.eq / b.cap - a.eq / a.cap);
+}
+
+const mouthOf = m => '<path d="' + (m > 0 ? 'M23 44 Q32 52 41 44' : m < 0 ? 'M23 48 Q32 41 41 48' : 'M24 46 H40') + '" stroke="#7a2e1d" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
+function faceOf(id, m) {
+  if (id === 'wang') return face(m);
+  if (id === 'me') return '<circle cx="32" cy="32" r="28" fill="var(--acc)"/><text x="32" y="42" text-anchor="middle" font-size="28" font-weight="900" fill="#04111c">你</text>';
+  if (id === 'bot') return '<path d="M32 6v8" stroke="#98a1ac" stroke-width="3"/><circle cx="32" cy="6" r="3" fill="var(--up)"/><rect x="10" y="14" width="44" height="40" rx="8" fill="#98a1ac"/><rect x="16" y="24" width="12" height="9" rx="2" fill="' + (m < 0 ? '#ff4b4b' : '#4fb4ff') + '"/><rect x="36" y="24" width="12" height="9" rx="2" fill="' + (m < 0 ? '#ff4b4b' : '#4fb4ff') + '"/><path d="M20 44h24" stroke="#2b3038" stroke-width="3" stroke-dasharray="3 2"/>';
+  const head = '<circle cx="32" cy="34" r="24" fill="#f1c7a0"/>';
+  const eyes = '<circle cx="24" cy="32" r="2.6" fill="#222"/><circle cx="40" cy="32" r="2.6" fill="#222"/>';
+  if (id === 'auntie') return head + '<g fill="#8b4fb0"><circle cx="14" cy="22" r="9"/><circle cx="24" cy="13" r="9"/><circle cx="36" cy="11" r="9"/><circle cx="47" cy="16" r="9"/><circle cx="52" cy="27" r="7"/></g>' + eyes + '<circle cx="18" cy="40" r="4" fill="#ff9aa8" opacity=".7"/><circle cx="46" cy="40" r="4" fill="#ff9aa8" opacity=".7"/>' + mouthOf(m);
+  if (id === 'kid') return head + '<path d="M8 26 Q10 6 32 6 Q54 6 56 26 Z" fill="#ff4b4b"/><path d="M30 24 H62 Q60 30 44 30 H30 Z" fill="#c22d2d"/>' + eyes + mouthOf(m);
+  if (id === 'guru') return head + '<path d="M9 28 Q10 8 32 8 Q54 8 55 28 Q48 14 24 18 Z" fill="#111"/><rect x="15" y="27" width="15" height="9" rx="3" fill="#111"/><rect x="34" y="27" width="15" height="9" rx="3" fill="#111"/><path d="M30 31 h4" stroke="#111" stroke-width="2"/>' + mouthOf(m) + '<path d="M22 58 l10 -6 10 6" stroke="var(--warn)" stroke-width="3" fill="none"/>';
+  return head + eyes + mouthOf(m);
+}
+
+function bigBanner(e) {
+  const b = $('banner');
+  b.className = e.big;
+  b.innerHTML = '<b>' + (e.big === 'crash' ? '股災來襲' : '資金狂潮') + '</b><span>' + esc(e.t) + '</span>';
+  void b.offsetWidth; b.classList.add('on');
+  clearTimeout(bigBanner.t); bigBanner.t = setTimeout(() => { b.className = ''; }, 3500);
+  if (e.big === 'crash') { shake(); [0, 1, 2, 3, 4, 5].forEach(i => setTimeout(() => beep(i % 2 ? 620 : 880, 220, 'sawtooth', .05), i * 240)); }
+  else { confetti(220, ['#ff4b4b', '#ffd23f', '#fff']); jingle([523, 659, 784, 1047, 1319]); }
+}
+
+function drawGauge() {
+  const b = S.idx.bars, n = b.length;
+  const sc = clamp(50 + (b[n - 1].c / b[n - 11].c - 1) * 700, 0, 100);
+  const cols = ['#1fc46a', '#7bd36a', '#98a1ac', '#ff8a5b', '#ff4b4b'];
+  const labs = ['極度恐慌', '恐慌', '中性', '貪婪', '極度貪婪'];
+  const pt = (a, r) => (50 + r * Math.cos(a)).toFixed(1) + ' ' + (50 - r * Math.sin(a)).toFixed(1);
+  let svg = '';
+  for (let k = 0; k < 5; k++) {
+    const a0 = Math.PI * (1 - k / 5) - (k ? .02 : 0), a1 = Math.PI * (1 - (k + 1) / 5) + (k < 4 ? .02 : 0);
+    svg += '<path d="M' + pt(a0, 40) + ' A40 40 0 0 1 ' + pt(a1, 40) + '" stroke="' + cols[k] + '" stroke-width="10" fill="none"/>';
+  }
+  const a = Math.PI * (1 - sc / 100);
+  svg += '<path d="M50 50 L' + pt(a, 34) + '" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="var(--ink)"/>';
+  $('gauge').innerHTML = svg;
+  const k = Math.min(4, Math.floor(sc / 20));
+  $('moodTxt').textContent = labs[k];
+  $('moodTxt').style.color = cols[k];
+}
+
+function setGuess(g) {
+  if (!S || S.done || S.pending) return;
+  S.guess = S.guess === g ? 0 : g;
+  beep(g > 0 ? 760 : 480, 60);
+  render();
+}
+
+/* 背景音樂：Am-F-G-E 的琶音小循環 */
+let musicOn = false, musT = null, step16 = 0;
+const PROG = [[220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7], [164.8, 207.7, 246.9]];
+function musicTick() {
+  const ch = PROG[Math.floor(step16 / 16) % 4], i = step16 % 16;
+  if (i % 8 === 0) tone(ch[0] / 2, 600, 'triangle', .05);
+  if (i % 2 === 0) tone(ch[[0, 1, 2, 1][(i / 2) % 4]] * 2, 160, 'sine', .022);
+  step16++;
+}
+function toggleMusic() {
+  musicOn = !musicOn;
+  clearInterval(musT);
+  if (musicOn) musT = setInterval(musicTick, 160);
+  $('music').setAttribute('aria-pressed', String(musicOn));
+}
+function toggleSfx() {
+  sfxOn = !sfxOn;
+  store.set('sg-sfx', sfxOn);
+  $('sfx').setAttribute('aria-pressed', String(sfxOn));
+}
+
+/* ================= 人生事件 ================= */
+const LIFE = [
+  {id:'tip', art:'phone', who:'同事傳來訊息',
+   text: d => '「' + stockDef(d.sid).name + ' 下週會大漲，我表哥在那邊上班，不要跟別人說喔！」',
+   opts: [['相信他，直接買 2 張', '用今天收盤價買進'], ['已讀不回', '明牌聽聽就好']],
+   setup: () => { const real = Math.random() < .5; return {sid: pickOne(STOCKS).id, real, tr: real ? rnd(.006, .009) : -rnd(.004, .007)}; },
+   pick(i, d) {
+     const st = S.st[d.sid];
+     st.trend = d.tr != null ? d.tr : d.real ? rnd(.006, .009) : -rnd(.004, .007); st.trendLeft = 8;
+     S.tipMark = {id: d.sid, to: S.day + 8};
+     S.later.push({day: S.day + 8, kind: 'tip', d});
+     if (i === 0) { S.sel = d.sid; $('qty').value = 2; order(1, true); }
+     else S.rival.say = '你不跟？我跟了，到時候不要眼紅。';
+   }},
+  {id:'vip', art:'chat', who:'陌生人加你 LINE',
+   text: () => '「我是投顧老師，加入 VIP 群組每天報飆股，月費只要 30,000，保證回本！」',
+   opts: [['加入群組', '付 30,000 元'], ['封鎖', '天下沒有白吃的午餐']],
+   setup: () => ({real: Math.random() < .4}),
+   pick(i, d) {
+     if (i) { addNews('你封鎖了投顧老師'); return; }
+     S.cash -= 30000;
+     if (d.real) { S.insiderTo = Math.max(S.insiderTo, S.day + 6); addNews('VIP 群組的消息竟然很準：接下來 6 天你能看到明天的新聞', 'good'); toast('老師是真的？', '接下來 6 天能先看到明天的新聞', 'check'); }
+     else { S.later.push({day: S.day + 2, kind: 'scam'}); addNews('付了 30,000 元，老師說「明天開始報牌」'); }
+   }},
+  {id:'ipo', art:'ticket', who:'券商 App 通知',
+   text: () => '「熱門新股開放抽籤！中籤率 15%，抽中預估可賺 12 萬。」',
+   opts: [['抽！', '手續費 20 元'], ['不抽', '反正不會中']],
+   setup: () => ({win: Math.random() < .15}),
+   pick(i, d) {
+     if (i) return;
+     S.cash -= 20;
+     if (d.win) { S.cash += 120000; toast('抽中了！', '上市首日大漲，賺進 120,000 元', 'coin'); confetti(160); achieve('ipo'); addNews('新股中籤！賺進 120,000 元', 'good'); }
+     else addNews('新股沒抽中，扣 20 元手續費');
+   }},
+  {id:'panic', art:'night', who:'凌晨一點，你滑到一篇爆紅貼文',
+   text: () => '「內部消息：明天開盤必崩！快跑！」底下一萬個人留言「嚇死」。',
+   opts: [['全部賣掉，保命要緊', '所有持股以今天收盤價出清'], ['關手機睡覺', '網路上的東西看看就好']],
+   setup: () => ({crash: Math.random() < .35}),
+   pick(i, d) {
+     if (i === 0) Object.entries(S.hold).forEach(([id, h]) => { if (h.sh) exec(id, -h.sh, true); });
+     if (d.crash) S.sched.push({day: S.day + 1, id: null, t: '昨晚的傳言成真：外資大賣，台股重挫', k: -.04, d: 1});
+     else S.sched.push({day: S.day + 1, id: null, kind: 'none', t: '「明天必崩」貼文作者已刪文，台股平靜開出', k: 0, d: 1});
+     S.sched.sort((a, b) => a.day - b.day);
+   }},
+  {id:'bet', art:'hand', who:'老王走過來拍拍你',
+   text: () => '「敢不敢賭？接下來 5 天誰的報酬率高，輸的人給 20,000。」',
+   opts: [['賭了！', '5 天後比報酬率'], ['不賭', '老王會笑你是膽小鬼']],
+   setup: () => ({}),
+   pick(i) {
+     if (i) { S.rival.say = '膽小鬼！我就知道。'; S.rival.mood = 1; return; }
+     S.bet = {end: S.day + 5, me: equity(), rv: rivalEq()};
+     S.rival.say = '好！5 天後見真章。';
+     addNews('你和老王打賭：5 天後比報酬率，賭金 20,000');
+   }},
+  {id:'tv', art:'tv', who:'財經節目製作人來電',
+   text: () => '「想邀請你上節目分享操作心得，通告費 15,000！」',
+   opts: [['上節目', '賺錢的話很風光'], ['婉拒', '低調才是王道']],
+   setup: () => ({}),
+   pick(i) {
+     if (i) return;
+     if (equity() >= S.cap) { S.cash += 15000; toast('節目播出大成功', '通告費 15,000 元入帳', 'coin'); addNews('上節目分享心得，通告費 15,000 元', 'good'); S.rival.say = '上電視了不起喔……'; S.rival.mood = -1; }
+     else { addNews('上節目被網友酸：「賠錢還敢上節目？」通告費被扣光'); S.rival.say = '哈哈哈，我截圖了。'; S.rival.mood = 1; }
+   }},
+  {id:'course', art:'book', who:'臉書廣告',
+   text: () => '「三天學會穩賺不賠！股市贏家課程，原價 59,800，限時 9,900！」',
+   opts: [['報名', '付 9,900 元'], ['滑過去', '穩賺不賠聽起來就很怪']],
+   setup: () => ({real: Math.random() < .25}),
+   pick(i, d) {
+     if (i) return;
+     S.cash -= 9900;
+     if (d.real) { S.analystTo = Math.max(S.analystTo, S.day + 8); addNews('老師竟然是真材實料：接下來 8 天能看到法人預估', 'good'); toast('學到真本事', '接下來 8 天能看到法人預估', 'check'); }
+     else addNews('課程內容是直播賣保健食品……9,900 元飛了');
+   }}
+];
+const LIFE_ART = {
+  phone:'<rect x="34" y="10" width="52" height="100" rx="10" fill="#2b3038"/><rect x="39" y="20" width="42" height="78" rx="4" fill="#4fb4ff"/><rect x="44" y="30" width="32" height="10" rx="5" fill="#fff"/><rect x="44" y="46" width="24" height="10" rx="5" fill="#ffd23f"/><circle cx="60" cy="104" r="3" fill="#98a1ac"/>',
+  chat:'<path d="M14 24h76a10 10 0 0 1 10 10v36a10 10 0 0 1-10 10H46l-18 16v-16H14A10 10 0 0 1 4 70V34a10 10 0 0 1 10-10z" fill="#1fc46a"/><text x="52" y="60" text-anchor="middle" font-size="22" font-weight="900" fill="#04140b">VIP</text>',
+  ticket:'<path d="M10 36h100v14a10 10 0 0 0 0 20v14H10V70a10 10 0 0 0 0-20z" fill="#ffd23f"/><path d="M78 40v40" stroke="#6b4c00" stroke-width="3" stroke-dasharray="5 4"/><text x="44" y="68" text-anchor="middle" font-size="18" font-weight="900" fill="#6b4c00">新股</text>',
+  night:'<circle cx="60" cy="60" r="50" fill="#1d2440"/><path d="M76 26a30 30 0 1 0 18 40 24 24 0 1 1-18-40z" fill="#ffd23f"/><circle cx="30" cy="34" r="2" fill="#fff"/><circle cx="44" cy="20" r="1.5" fill="#fff"/><circle cx="24" cy="70" r="1.5" fill="#fff"/>',
+  hand:'<circle cx="60" cy="60" r="50" fill="#ff4b4b"/><text x="60" y="76" text-anchor="middle" font-size="44" font-weight="900" fill="#fff">VS</text>',
+  tv:'<rect x="12" y="24" width="96" height="66" rx="8" fill="#2b3038"/><rect x="20" y="32" width="80" height="50" rx="4" fill="#4fb4ff"/><path d="M44 12l16 12 16-12" stroke="#98a1ac" stroke-width="4" fill="none"/><rect x="40" y="92" width="40" height="6" rx="3" fill="#2b3038"/><path d="M30 70l16-14 12 8 18-18 14 10" stroke="#fff" stroke-width="4" fill="none" stroke-linejoin="round"/>',
+  book:'<path d="M60 26C46 18 26 18 12 22v68c14-4 34-4 48 4 14-8 34-8 48-4V22c-14-4-34-4-48 4z" fill="#ff7ad9"/><path d="M60 26v68" stroke="#7a1d5c" stroke-width="3"/><text x="36" y="62" text-anchor="middle" font-size="22" font-weight="900" fill="#fff">穩</text><text x="84" y="62" text-anchor="middle" font-size="22" font-weight="900" fill="#fff">賺</text>'
+};
+
+function showLife(ev) {
+  const L = LIFE.find(x => x.id === ev.id);
+  $('dlg').innerHTML =
+    '<div class="life"><svg viewBox="0 0 120 120" aria-hidden="true">' + LIFE_ART[L.art] + '</svg>' +
+    '<div><small>第 ' + S.day + ' 天 ・ 人生抉擇</small><h2>' + esc(L.who) + '</h2><p>' + esc(L.text(ev.d)) + '</p></div></div>' +
+    '<div class="choices">' + L.opts.map((o, i) => '<button class="choice" data-i="' + i + '"><b>' + esc(o[0]) + '</b><span>' + esc(o[1]) + '</span></button>').join('') + '</div>';
+  $('ov').hidden = false;
+  document.querySelectorAll('.choice').forEach(b => b.onclick = () => chooseLife(+b.dataset.i));
+  document.querySelector('.choice').focus();
+  jingle([523, 659]);
+}
+
+function chooseLife(i) {
+  const ev = S.life, L = LIFE.find(x => x.id === ev.id);
+  S.pending = null; S.life = null;
+  $('ov').hidden = true;
+  L.pick(i, ev.d);
+  save(); render();
+}
+
+function processLater() {
+  S.later.filter(x => x.day === S.day).forEach(x => {
+    if (x.kind === 'tip') {
+      const b = S.st[x.d.sid].bars, n = b.length, ch = b[n - 1].c / b[n - 9].c - 1;
+      addNews('同事的明牌 8 天後：' + stockDef(x.d.sid).name + ' ' + pct(ch, 1) + (ch > 0 ? '。同事：「我就說吧！」' : '。同事：「我表哥好像被裁員了……」'), 'hot');
+    }
+    if (x.kind === 'scam') addNews('投顧老師捲款潛逃，VIP 群組已解散。30,000 元有去無回', 'hot');
+  });
+  S.later = S.later.filter(x => x.day > S.day);
+  if (S.bet && S.day >= S.bet.end) {
+    const me = equity() / S.bet.me - 1, rv = rivalEq() / S.bet.rv - 1;
+    if (me > rv) { S.cash += 20000; S.rival.cash -= 20000; toast('打賭贏了！', '老王付你 20,000 元（你 ' + pct(me, 1) + ' vs 老王 ' + pct(rv, 1) + '）', 'coin'); achieve('bet'); S.rival.say = '……這次算你運氣好。'; S.rival.mood = -1; confetti(80); }
+    else { S.cash -= 20000; S.rival.cash += 20000; toast('打賭輸了', '付給老王 20,000 元（你 ' + pct(me, 1) + ' vs 老王 ' + pct(rv, 1) + '）', 'check'); S.rival.say = '謝啦！今晚吃牛排。'; S.rival.mood = 1; }
+    addNews('打賭結算：你 ' + pct(me, 1) + '，老王 ' + pct(rv, 1), 'hot');
+    S.bet = null;
+  }
+}
+
+/* ================= 每日推進 ================= */
+function nextDay() {
+  if (!S || S.done || S.pending) return;
+  const before = equity();
+  S.day++;
+  const today = S.sched.filter(e => e.day === S.day);
+  let hadNews = false, bigEv = null;
+  today.forEach(e => {
+    if (e.kind === 'div') {
+      const def = stockDef(e.id), amt = rt(price(e.id) * def.div);
+      S.st[e.id].divGap = amt / price(e.id);
+      const h = S.hold[e.id];
+      let msg = '除息交易日，每股配發現金股利 ' + fmtP(amt) + ' 元';
+      if (h && h.sh) {
+        const cashIn = h.sh * amt * (h.sh > 0 ? S.divMul : 1);
+        S.cash += cashIn; h.avg -= amt;
+        if (h.sh > 0) { msg += '，你領到 ' + fmtN(cashIn) + ' 元'; S.f.div++; achieve('div'); }
+        else msg += '，放空需補償股利 ' + fmtN(-cashIn) + ' 元';
+      }
+      [S.rival, ...S.npcs].forEach(o => { const rh = o.hold[e.id]; if (rh) { o.cash += rh.sh * amt; rh.avg -= amt; } });
+      addNews(msg, 'hot', e.id);
+      return;
+    }
+    hadNews = true;
+    if (e.big) { bigEv = e; if (e.big === 'crash') S.crashTo = S.day + 3; }
+    let k = e.k;
+    if (!e.id && k < 0 && S.calm) k /= 2;
+    if (k) (e.id ? S.st[e.id].eff : S.idx.eff).push({per: Math.log(1 + k) / e.d, left: e.d});
+    addNews(e.t, 'hot', e.id);
+  });
+  simulate(S);
+
+  // 競猜結算
+  if (S.guess) {
+    const ib = S.idx.bars, n = ib.length, ch = ib[n - 1].c - ib[n - 2].c;
+    if (Math.sign(ch) === S.guess) {
+      S.gStreak++;
+      const bonus = Math.min(30000, 3000 * S.gStreak) * S.guessMul;
+      S.cash += bonus;
+      if (S.gStreak >= 3) toast('猜中大盤 ' + S.gStreak + ' 連勝！', '獎金 ' + fmtN(bonus) + ' 元', 'coin');
+      addNews('猜中大盤方向，獎金 ' + fmtN(bonus) + ' 元', 'good');
+      if (S.gStreak >= 5) achieve('oracle');
+    } else {
+      S.cash -= 2000;
+      addNews('猜錯大盤方向，扣 2,000 元' + (S.gStreak >= 3 ? '，' + S.gStreak + ' 連勝中斷' : ''));
+      S.gStreak = 0;
+    }
+    S.guess = 0;
+  }
+
+  // 漲跌停
+  let up = null, dn = null;
+  STOCKS.forEach(def => {
+    const h = S.hold[def.id];
+    if (isLimitUp(def.id)) {
+      if (h && h.sh > 0) { up = def; S.f.limit++; achieve('limitUp'); }
+      else if (h && h.sh < 0) dn = def;
+      else addNews('亮燈漲停！', 'sys', def.id);
+    } else if (isLimitDn(def.id)) {
+      if (h && h.sh > 0) { dn = def; achieve('limitDn'); }
+      else if (h && h.sh < 0) up = def;
+    }
+  });
+
+  processLater();
+  if (S.stop) Object.entries(S.hold).forEach(([id, h]) => {
+    if (!h.sh) return;
+    const p = price(id), loss = h.sh > 0 ? p / h.avg - 1 : 1 - p / h.avg;
+    if (loss <= -.08) { exec(id, -h.sh, true); addNews('停損機器人出場：' + stockDef(id).name + '（' + pct(loss, 1) + '）'); }
+  });
+  Object.entries(S.hold).forEach(([id, h]) => { if (S.day - h.since >= 20) achieve('diamond'); });
+  if (busy()) addNews('工程師的日常：今天開整天的會，不能下單');
+  if (S.day === S.insiderTo) addNews('「內線」效果結束');
+  if (S.day === S.analystTo) addNews('「法人預估」效果結束');
+
+  rivalAct();
+  rivalTalk(hadNews);
+  S.npcs.forEach(npcAct);
+  S.prevRank = S.rankNow;
+  S.rankNow = ranking().map(r => r.id);
+
+  const eq = equity();
+  S.f.up = eq > before ? S.f.up + 1 : 0;
+  if (S.f.up >= 5) achieve('streak');
+  checkQuests();
+  S.eq.push(equity());
+
+  if (S.day >= LEN) { endGame(); return; }
+  if (S.day % CARD_EVERY === 0) { S.pending = 'card'; stopAuto(); showCards(); }
+  else {
+    const ev = S.lifeQ.find(x => x.day === S.day);
+    if (ev) {
+      const L = LIFE.find(x => x.id === ev.id);
+      S.life = {id: ev.id, d: seeded(S, () => L.setup())};
+      S.pending = 'life'; stopAuto(); showLife(S.life);
+    }
+  }
+  save();
+  render();
+  floatDelta(equity() - before);
+  if (bigEv) bigBanner(bigEv);
+  if (up) { S.sel = up.id; render(); stamp('漲停！', 'var(--up)'); confetti(140, ['#ff4b4b', '#ffd23f', '#fff']); jingle([784, 988, 1175, 1568]); }
+  else if (dn) { S.sel = dn.id; render(); stamp('跌停…', 'var(--down)'); shake(); beep(180, 400, 'sawtooth', .05); }
+  else beep(today.length ? 880 : 600, 60, 'triangle', today.length ? .06 : .03);
+}
+
+/* ================= 交易 ================= */
+function fee(amt) { return Math.max(20, Math.round(amt * FEE * S.feeMul)); }
+
+function exec(id, sh, forced = false) {
+  const p = price(id), amt = Math.abs(sh) * p;
+  const f = fee(amt), tax = sh < 0 ? Math.round(amt * TAX) : 0;
+  const h = S.hold[id] || (S.hold[id] = {sh: 0, avg: 0, since: S.day, bottom: false});
+  if (h.sh === 0 || Math.sign(h.sh) === Math.sign(sh)) {
+    if (h.sh === 0) h.since = S.day;
+    if (sh > 0) {
+      const b = S.st[id].bars, lows = b.slice(-60).map(x => x.l);
+      if (p <= Math.min(...lows) * 1.03) h.bottom = true;
+      S.f.bought[id] = 1;
+    }
+    h.avg = (h.avg * Math.abs(h.sh) + p * Math.abs(sh)) / (Math.abs(h.sh) + Math.abs(sh));
+    h.sh += sh;
+  } else {
+    const close = Math.min(Math.abs(sh), Math.abs(h.sh));
+    const g = close * (p - h.avg) * Math.sign(h.sh);
+    S.trades.push({id, closed: true, g});
+    if (g > 0) {
+      S.f.wins++;
+      achieve('first');
+      if (h.sh < 0) achieve('short');
+      if (g >= 100000) achieve('big');
+      if (h.sh > 0 && h.bottom && p / h.avg - 1 >= .1) S.f.bottom = 1;
+    }
+    const rest = Math.abs(sh) - close;
+    h.sh += sh;
+    if (h.sh === 0) h.avg = 0;
+    else if (rest > 0) { h.avg = p; h.since = S.day; h.bottom = false; if (sh > 0) S.f.bought[id] = 1; }
+  }
+  S.cash += -sh * p - f - tax;
+  S.trades.push({id, bar: S.st[id].bars.length - 1, p, sh, forced});
+  if (!h.sh) delete S.hold[id];
+}
+
+function order(dir, quiet) {
+  if (!S || S.done || (S.pending && !quiet)) return;
+  if (busy()) { warn('今天開整天的會，沒辦法下單'); return; }
+  const id = S.sel, p = price(id);
+  const lots = Math.max(1, Math.floor(+$('qty').value || 1));
+  const sh = lots * 1000;
+  const h = S.hold[id];
+  const cur = h ? h.sh : 0;
+  if (dir > 0) {
+    const covering = cur < 0 ? Math.min(sh, -cur) : 0;
+    const need = sh * p + fee(sh * p);
+    if (need > buyPower() + covering * p + 1) { warn('現金不足，最多可以買 ' + maxLots() + ' 張'); return; }
+    exec(id, sh);
+  } else {
+    if (sh > Math.max(0, cur) && !S.short) {
+      warn(cur <= 0 ? '你沒有這檔股票。抽到「融券資格」卡才能放空' : '持股只有 ' + cur / 1000 + ' 張'); return;
+    }
+    if (S.short) {
+      const newShort = Math.max(0, sh - Math.max(0, cur));
+      if (newShort && newShort * p > equity() - shortValue()) { warn('放空額度不足'); return; }
+    }
+    exec(id, -sh);
+  }
+  if (dir > 0 && S.day <= S.crashTo) achieve('crash');
+  beep(dir > 0 ? 700 : 520, 80);
+  addNews((dir > 0 ? '買進 ' : '賣出 ') + stockDef(id).name + ' ' + lots + ' 張 @ ' + fmtP(p));
+  checkQuests();
+  save();
+  render();
+}
+
+function maxLots() {
+  const id = S.sel, p = price(id), h = S.hold[id], cur = h ? h.sh : 0;
+  if (cur < 0) return Math.max(1, -cur / 1000);
+  return Math.max(1, Math.floor(buyPower() / (p * 1000 * (1 + FEE * S.feeMul))));
+}
+
+let warnT = null;
+function warn(t) {
+  const el = $('ordinfo');
+  el.textContent = t; el.style.color = 'var(--warn)';
+  clearTimeout(warnT);
+  warnT = setTimeout(() => { el.style.color = ''; renderOrderInfo(); }, 2600);
+  beep(220, 140, 'square', .04);
+}
+
+/* ================= 能力卡 ================= */
+const ART = {
+  eye:'<ellipse cx="110" cy="55" rx="58" ry="30" fill="#fff2"/><circle cx="110" cy="55" r="22" fill="var(--warn)"/><circle cx="110" cy="55" r="10" fill="#111"/><circle cx="116" cy="49" r="4" fill="#fff"/>',
+  chart:'<rect x="50" y="70" width="22" height="25" rx="3" fill="var(--down)"/><rect x="82" y="55" width="22" height="40" rx="3" fill="var(--up)"/><rect x="114" y="38" width="22" height="57" rx="3" fill="var(--up)"/><rect x="146" y="22" width="22" height="73" rx="3" fill="var(--up)"/><path d="M45 72 L95 50 L125 34 L175 14" stroke="var(--warn)" stroke-width="4" fill="none" stroke-linecap="round"/>',
+  coin:'<circle cx="95" cy="60" r="34" fill="#c99a1f"/><circle cx="95" cy="56" r="34" fill="var(--warn)"/><text x="95" y="68" text-anchor="middle" font-size="30" font-weight="900" fill="#6b4c00">2折</text><circle cx="148" cy="44" r="18" fill="var(--warn)" opacity=".6"/>',
+  down:'<path d="M40 25 L80 45 L110 40 L150 75 L180 85" stroke="var(--down)" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M168 70 L182 87 L160 92" fill="none" stroke="var(--down)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+  bank:'<path d="M60 45 L110 18 L160 45 Z" fill="var(--acc)"/><rect x="66" y="48" width="12" height="38" fill="#fff4"/><rect x="92" y="48" width="12" height="38" fill="#fff4"/><rect x="118" y="48" width="12" height="38" fill="#fff4"/><rect x="144" y="48" width="12" height="38" fill="#fff4"/><rect x="56" y="88" width="108" height="8" rx="2" fill="var(--acc)"/>',
+  shield:'<path d="M110 14 L152 30 L148 66 Q140 90 110 100 Q80 90 72 66 L68 30 Z" fill="var(--acc)"/><path d="M92 58 L106 72 L132 44" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  pill:'<g transform="rotate(-30 110 55)"><rect x="60" y="38" width="100" height="36" rx="18" fill="#fff"/><path d="M110 38 H142 a18 18 0 0 1 0 36 H110 Z" fill="var(--ma20)"/></g>',
+  star:'<path d="M110 12 L123 42 L156 45 L131 66 L139 98 L110 81 L81 98 L89 66 L64 45 L97 42 Z" fill="var(--warn)"/>'
+};
+
+function showCards() {
+  const pool = CARDS.filter(c => (!has(c.id) || c.id === 'tip') && !(S.code && c.id === 'calm') && !(S.persona === 'retiree' && (c.id === 'short' || c.id === 'loan' || c.id === 'stop')));
+  const opts = seeded(S, () => shuffle(CARDS)).filter(c => pool.includes(c)).slice(0, 3);  // 先洗整副牌，抽卡紀錄不同也不會打亂行情
+  $('dlg').innerHTML =
+    '<h2>第 ' + S.day + ' 天：抽一張能力卡</h2>' +
+    '<p>三選一，選了就不能換。好好想想你的操作風格。</p>' +
+    '<div class="picks">' + opts.map(c =>
+      '<button class="pick" data-id="' + c.id + '"><svg viewBox="0 0 220 110" aria-hidden="true">' + ART[c.art] + '</svg><div><b>' + esc(c.name) + '</b><span>' + esc(c.desc) + '</span></div></button>'
+    ).join('') + '</div>';
+  $('ov').hidden = false;
+  document.querySelectorAll('.pick').forEach(b => b.onclick = () => takeCard(b.dataset.id));
+  document.querySelector('.pick').focus();
+  jingle([660, 990]);
+}
+
+function takeCard(id) {
+  const c = CARDS.find(x => x.id === id);
+  if (!has(id)) S.cards.push(id);
+  if (id === 'insider') S.insiderTo = Math.max(S.insiderTo, S.day + 15);
+  if (id === 'analyst') S.analystTo = Math.max(S.analystTo, S.day + 15);
+  if (id === 'fee') S.feeMul = .2;
+  if (id === 'short') S.short = true;
+  if (id === 'loan') { S.cash += 1000000; S.loan += 1030000; }
+  if (id === 'stop') S.stop = true;
+  if (id === 'calm') S.calm = true;
+  if (id === 'tip' && S.code) {
+    const def = STOCKS.reduce((a, d) => Math.abs(S.st[d.id].trend) > Math.abs(S.st[a.id].trend) ? d : a, STOCKS[0]);
+    const st = S.st[def.id];
+    addNews('明牌：' + def.name + ' 接下來 ' + st.trendLeft + ' 天' + (st.trend > 0 ? '看漲' : '看跌'), 'pre');
+  } else if (id === 'tip') {
+    const def = pickOne(STOCKS), st = S.st[def.id];
+    st.trend = (Math.random() < .5 ? -1 : 1) * rnd(.004, .007);
+    st.trendLeft = 10;
+    addNews('明牌：' + def.name + ' 接下來 10 天' + (st.trend > 0 ? '看漲' : '看跌'), 'pre');
+  }
+  addNews('取得能力卡「' + c.name + '」');
+  S.pending = null;
+  $('ov').hidden = true;
+  save();
+  render();
+}
+
+/* ================= 畫面 ================= */
+function setCls(el, n) { el.classList.remove('up', 'down', 'flat'); el.classList.add(cls(n)); }
+
+function analystView(id) {
+  const st = S.st[id];
+  let e = st.trend * 5;
+  st.eff.forEach(x => e += x.per * x.left);
+  const seed = Math.sin((id.charCodeAt(0) * 97 + S.day * 13)) * 10000;
+  const wrong = (seed - Math.floor(seed)) < .2;
+  if (Math.abs(e) < .004) return ['法人：持平', 'flat'];
+  return (e > 0) !== wrong ? ['法人：看漲', 'up'] : ['法人：看跌', 'down'];
+}
+
+function render() {
+  if (!S) return;
+  const d = Math.min(S.day, LEN);
+  $('dayinfo').querySelector('b').textContent = '第 ' + d + ' / ' + LEN + ' 天';
+  $('date').textContent = (S.code ? '挑戰碼 ' + S.code + ' ・ ' : '') + S.dates[HIST - 1 + d] + (d % CARD_EVERY && d < LEN ? ' ・ 再 ' + (CARD_EVERY - d % CARD_EVERY) + ' 天抽卡' : '');
+  $('prog').firstElementChild.style.width = d / LEN * 100 + '%';
+  const ib = S.idx.bars, ic = ib[ib.length - 1].c, ip = ib[ib.length - 2].c;
+  const ix = $('index').querySelector('b');
+  ix.textContent = fmtN(ic) + '  ' + pct(ic / ip - 1);
+  setCls(ix, ic - ip);
+
+  $('tapeIn').innerHTML = STOCKS.map(def => {
+    const p = price(def.id), c = p / prevPrice(def.id) - 1;
+    return '<span>' + esc(def.name) + ' <b class="num ' + cls(c) + '">' + fmtP(p) + ' ' + pct(c) + '</b></span>';
+  }).join('') + '<span>大盤 <b class="num ' + cls(ic - ip) + '">' + fmtN(ic) + ' ' + pct(ic / ip - 1) + '</b></span><span>老王 <b class="num ' + cls(rivalEq() - CAPITAL) + '">' + pct(rivalEq() / CAPITAL - 1) + '</b></span>';
+
+  const showAna = S.day < S.analystTo;
+  $('list').innerHTML = STOCKS.map((def, i) => {
+    const p = price(def.id), c = p / prevPrice(def.id) - 1, h = S.hold[def.id];
+    let hold = '';
+    if (h) {
+      const g = h.sh * (p - h.avg);
+      hold = '<span class="hold">' + (h.sh > 0 ? '持有 ' : '放空 ') + Math.abs(h.sh / 1000) + ' 張 ・ <span class="' + cls(g) + '">' + fmtS(g) + '</span></span>';
+    }
+    let tags = '';
+    if (showAna) { const [t, k] = analystView(def.id); tags += '<span class="tag ' + k + '">' + t + '</span>'; }
+    if (S.tipMark && S.tipMark.id === def.id && S.day < S.tipMark.to) tags += '<span class="tag" style="color:var(--ma20)">同事的明牌（剩 ' + (S.tipMark.to - S.day) + ' 天）</span>';
+    if (S.rival.hold[def.id]) tags += '<span class="tag" style="color:var(--dim);font-weight:400">老王持有中</span>';
+    if (isLimitUp(def.id)) tags += '<span class="tag up">漲停</span>';
+    else if (isLimitDn(def.id)) tags += '<span class="tag down">跌停</span>';
+    return '<button class="stk" data-id="' + def.id + '" aria-pressed="' + (S.sel === def.id) + '">' +
+      '<b>' + esc(def.name) + '</b><span class="px num ' + cls(c) + '">' + fmtP(p) + '</span>' +
+      '<small>' + (i + 1) + ' ・ ' + esc(def.sector) + '</small><span class="num ' + cls(c) + '" style="text-align:right;font-size:14px">' + pct(c) + '</span>' +
+      tags + hold + '</button>';
+  }).join('');
+  document.querySelectorAll('.stk').forEach(b => b.onclick = () => { S.sel = b.dataset.id; save(); render(); });
+
+  const def = stockDef(S.sel), p = price(S.sel), pp = prevPrice(S.sel), c = p - pp;
+  $('qname').innerHTML = esc(def.name) + '<small>' + esc(def.sector) + ' ・ 漲跌停 ±10%' + (def.div ? ' ・ 會配息' : '') + '</small>';
+  $('qprice').textContent = fmtP(p); setCls($('qprice'), c);
+  $('qchg').textContent = (c > 0 ? '▲ ' : c < 0 ? '▼ ' : '') + fmtP(Math.abs(c)) + '（' + pct(c / pp) + '）'; setCls($('qchg'), c);
+
+  const eq = equity(), ret = eq / S.cap - 1, ir = idxRet();
+  countTo(eq); setCls($('eqv'), eq - S.cap);
+  $('ret').textContent = pct(ret); setCls($('ret'), ret);
+  $('cash').textContent = fmtN(buyPower());
+  $('vs').innerHTML = '大盤 <b class="num ' + cls(ir) + '">' + pct(ir) + '</b> ・ ' + (ret >= ir ? '<span class="up">贏大盤 ' + pct(ret - ir) + '</span>' : '<span class="down">落後大盤 ' + pct(ret - ir) + '</span>') + (S.loan ? ' ・ 融資負債 ' + fmtN(S.loan) : '');
+
+  const rv = rivalEq() / CAPITAL - 1;
+  $('rvface').innerHTML = face(S.rival.mood);
+  $('rvret').innerHTML = '<span class="' + cls(rv) + '">' + pct(rv) + '</span>' + (myR() >= rvR() ? ' ・ 你領先' : ' ・ 他領先');
+  $('rvsay').textContent = S.rival.say;
+
+  const rk = ranking();
+  $('rank').innerHTML = rk.map((r, i) => {
+    const pi = S.prevRank ? S.prevRank.indexOf(r.id) : i;
+    const mv = pi > i ? '<i class="up">▲</i>' : pi < i ? '<i class="down">▼</i>' : '<i></i>';
+    let m = 0;
+    if (r.id === 'wang') m = S.rival.mood;
+    else if (r.id !== 'me') { const o = S.npcs.find(x => x.id === r.id), n = o.eq.length; m = n > 1 ? Math.sign(o.eq[n - 1] - o.eq[n - 2]) : 0; }
+    const ret = r.eq / r.cap - 1;
+    return '<li class="' + (r.id === 'me' ? 'me' : '') + '"><span class="rk num">' + (i + 1) + '</span><svg viewBox="0 0 64 64" aria-hidden="true">' + faceOf(r.id, m) + '</svg><span class="nm">' + esc(r.name) + '</span><b class="num ' + cls(ret) + '">' + pct(ret, 1) + '</b>' + mv + '</li>';
+  }).join('');
+  drawGauge();
+  $('gUp').setAttribute('aria-pressed', String(S.guess === 1));
+  $('gDn').setAttribute('aria-pressed', String(S.guess === -1));
+  $('gStreak').textContent = S.gStreak ? S.gStreak + ' 連勝' : '';
+
+  const h = S.hold[S.sel];
+  $('ordTitle').textContent = '下單：' + def.name + (h ? '（' + (h.sh > 0 ? '持有 ' : '放空 ') + Math.abs(h.sh / 1000) + ' 張，成本 ' + fmtP(h.avg) + '）' : '');
+  $('sell').textContent = (h && h.sh > 0) || !S.short ? '賣出' : '放空';
+  const block = S.done || !!S.pending;
+  $('buy').disabled = $('sell').disabled = block || busy();
+  $('next').disabled = $('auto').disabled = $('gUp').disabled = $('gDn').disabled = block;
+  renderOrderInfo();
+  if (busy() && !block) $('ordinfo').textContent = '今天開整天的會，不能下單（工程師）';
+
+  $('qTitle').textContent = S.stage ? '第 ' + S.stage + ' 關目標' : '本季任務（完成領獎金）';
+  if (S.stage) $('quests').innerHTML = stageGoalHtml(); else $('quests').innerHTML = S.quests.map(q => {
+    const def = QUESTS.find(x => x.id === q.id);
+    return '<li class="' + (q.st === 1 ? 'done' : q.st === -1 ? 'fail' : '') + '"><i>' + (q.st === 1 ? '✓' : q.st === -1 ? '✕' : '') + '</i><span>' + esc(def.t) + '</span><b class="num">' + fmtN(def.r / 10000) + ' 萬</b></li>';
+  }).join('');
+  $('mycards').innerHTML = S.cards.length ? S.cards.map(id => {
+    const c = CARDS.find(x => x.id === id);
+    let extra = '';
+    if (id === 'insider') extra = S.day < S.insiderTo ? '（剩 ' + (S.insiderTo - S.day) + ' 天）' : '（已結束）';
+    if (id === 'analyst') extra = S.day < S.analystTo ? '（剩 ' + (S.analystTo - S.day) + ' 天）' : '（已結束）';
+    return '<span>' + esc(c.name) + esc(extra) + '</span>';
+  }).join('') : '<em>每 15 天可以抽一張</em>';
+
+  let pre = '';
+  if (S.day < S.insiderTo && S.day < LEN) {
+    const tm = S.sched.filter(e => e.day === S.day + 1 && e.kind !== 'none');
+    pre = '<li class="pre"><time>明天</time>' + (tm.length ? tm.map(e => esc((e.id ? stockDef(e.id).name + '：' : '') + e.t)).join('；') : '內線說：明天風平浪靜') + '</li>';
+  }
+  $('news').innerHTML = pre + S.news.map(n => '<li class="' + n.kind + '"><time>' + esc(S.dates[HIST - 1 + n.d]) + '</time>' + esc(n.text) + '</li>').join('');
+  dirty = true;
+}
+
+function renderOrderInfo() {
+  if (!S || $('ordinfo').style.color) return;
+  const p = price(S.sel), lots = Math.max(1, Math.floor(+$('qty').value || 1));
+  const amt = lots * 1000 * p;
+  $('ordinfo').textContent = '成交價 ' + fmtP(p) + ' ・ 金額約 ' + fmtN(amt) + ' ・ 手續費 ' + fmtN(fee(amt)) + (S.feeMul < 1 ? '（2 折）' : '');
+}
+
+/* ================= K 線圖 ================= */
+const cv = $('chart'), ctx = cv.getContext('2d');
+let dirty = true, C = {}, hover = -1, geo = null;
+const VIEW = 100;
+function readColors() { for (const k of ['Up', 'Down', 'Line', 'Dim', 'Acc', 'Warn', 'M5', 'M20', 'M60', 'Ink']) C[k] = getComputedStyle($('c' + k)).color; }
+function ma(bars, n, i) {
+  if (i < n - 1) return null;
+  let s = 0; for (let j = i - n + 1; j <= i; j++) s += bars[j].c;
+  return s / n;
+}
+
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!W || !H || !S) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const bars = S.st[S.sel].bars;
+  const end = bars.length, start = Math.max(0, end - VIEW), n = end - start;
+  const padL = 8, padR = 64, padT = 12, padB = 26;
+  const volH = Math.max(40, H * .17);
+  const pH = H - padT - padB - volH - 10;
+  const cw = (W - padL - padR) / Math.max(n, 60);
+  let lo = Infinity, hi = -Infinity;
+  for (let i = start; i < end; i++) { lo = Math.min(lo, bars[i].l); hi = Math.max(hi, bars[i].h); }
+  const h = S.hold[S.sel];
+  if (h) { lo = Math.min(lo, h.avg); hi = Math.max(hi, h.avg); }
+  const pad = (hi - lo) * .07 || 1; lo -= pad; hi += pad;
+  const y = p => padT + (hi - p) / (hi - lo) * pH;
+  const x = i => padL + (i - start) * cw + cw / 2;
+  geo = {start, end, cw, padL};
+  ctx.font = '12px Rubik, sans-serif';
+
+  ctx.strokeStyle = C.Line; ctx.fillStyle = C.Dim; ctx.lineWidth = 1; ctx.textAlign = 'left';
+  for (let i = 0; i <= 5; i++) {
+    const p = lo + (hi - lo) * i / 5, yy = Math.round(y(p)) + .5;
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
+    ctx.fillText(fmtP(p), W - padR + 6, yy + 4);
+  }
+  ctx.textAlign = 'center';
+  for (let i = start; i < end; i += 20) {
+    const xx = Math.round(x(i)) + .5;
+    ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, H - padB); ctx.stroke();
+    ctx.fillText(S.dates[i], xx, H - 8);
+  }
+  if (HIST - 1 >= start) {
+    const xx = Math.round(x(HIST - 1)) + .5;
+    ctx.strokeStyle = C.Warn; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, H - padB); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.Warn; ctx.textAlign = 'left'; ctx.font = '13px "Noto Sans TC", sans-serif';
+    ctx.fillText('第 1 天', xx + 4, padT + 14);
+    ctx.font = '12px Rubik, sans-serif';
+  }
+  let maxV = 1; for (let i = start; i < end; i++) maxV = Math.max(maxV, bars[i].v);
+  for (let i = start; i < end; i++) {
+    const b = bars[i], vh = b.v / maxV * volH;
+    ctx.fillStyle = b.c >= b.o ? C.Up : C.Down; ctx.globalAlpha = .4;
+    ctx.fillRect(x(i) - cw * .35, H - padB - vh, Math.max(1, cw * .7), vh);
+  }
+  ctx.globalAlpha = 1;
+  for (let i = start; i < end; i++) {
+    const b = bars[i], col = b.c > b.o ? C.Up : b.c < b.o ? C.Down : C.Dim;
+    ctx.strokeStyle = ctx.fillStyle = col;
+    const xx = Math.round(x(i)) + .5;
+    ctx.beginPath(); ctx.moveTo(xx, y(b.h)); ctx.lineTo(xx, y(b.l)); ctx.stroke();
+    const top = y(Math.max(b.o, b.c)), bh = Math.max(1, y(Math.min(b.o, b.c)) - top);
+    ctx.fillRect(xx - Math.max(1, cw * .36), top, Math.max(2, cw * .72), bh);
+  }
+  [[5, C.M5], [20, C.M20], [60, C.M60]].forEach(([nn, col]) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath();
+    let first = true;
+    for (let i = start; i < end; i++) {
+      const m = ma(bars, nn, i); if (m == null) continue;
+      if (first) { ctx.moveTo(x(i), y(m)); first = false; } else ctx.lineTo(x(i), y(m));
+    }
+    ctx.stroke();
+  });
+  ctx.lineWidth = 1;
+  if (h) {
+    ctx.strokeStyle = C.Warn; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, y(h.avg)); ctx.lineTo(W - padR, y(h.avg)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.Warn; ctx.textAlign = 'left'; ctx.font = '13px "Noto Sans TC", sans-serif';
+    ctx.fillText('成本 ' + fmtP(h.avg), padL + 4, y(h.avg) - 6);
+    ctx.font = '12px Rubik, sans-serif';
+  }
+  S.trades.filter(t => t.id === S.sel && t.bar != null && t.bar >= start).forEach(t => {
+    const xx = x(t.bar), b = bars[t.bar];
+    ctx.fillStyle = t.sh > 0 ? C.Up : C.Down; ctx.strokeStyle = C.Ink; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (t.sh > 0) { const yy = y(b.l) + 6; ctx.moveTo(xx, yy); ctx.lineTo(xx - 7, yy + 12); ctx.lineTo(xx + 7, yy + 12); }
+    else { const yy = y(b.h) - 6; ctx.moveTo(xx, yy); ctx.lineTo(xx - 7, yy - 12); ctx.lineTo(xx + 7, yy - 12); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  });
+  ctx.lineWidth = 1;
+  const last = bars[end - 1], prev = bars[end - 2];
+  const py = y(last.c);
+  ctx.fillStyle = last.c > prev.c ? C.Up : last.c < prev.c ? C.Down : C.Dim;
+  ctx.fillRect(W - padR + 2, py - 10, padR - 4, 20);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = '700 12px Rubik, sans-serif';
+  ctx.fillText(fmtP(last.c), W - padR + 6, py + 4);
+  if (hover >= start && hover < end) {
+    const xx = Math.round(x(hover)) + .5;
+    ctx.strokeStyle = C.Dim; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, H - padB); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function showTip() {
+  const tip = $('tip');
+  if (!S || !geo || hover < geo.start || hover >= geo.end) { tip.style.display = 'none'; return; }
+  const bars = S.st[S.sel].bars, b = bars[hover], pv = hover ? bars[hover - 1].c : b.o, c = b.c / pv - 1;
+  tip.innerHTML = esc(S.dates[hover]) + '　開 ' + fmtP(b.o) + '　高 ' + fmtP(b.h) + '　低 ' + fmtP(b.l) + '　收 <b class="' + cls(c) + '">' + fmtP(b.c) + ' ' + pct(c) + '</b>';
+  tip.style.display = 'block';
+}
+cv.addEventListener('pointermove', e => {
+  if (!geo) return;
+  const r = cv.getBoundingClientRect();
+  const i = geo.start + Math.floor((e.clientX - r.left - geo.padL) / geo.cw);
+  if (i !== hover) { hover = i; dirty = true; showTip(); }
+});
+cv.addEventListener('pointerleave', () => { hover = -1; dirty = true; showTip(); });
+
+function loop() { if (dirty) { dirty = false; draw(); } requestAnimationFrame(loop); }
+const chartRO = new ResizeObserver(() => { dirty = true; });
+chartRO.observe(cv);
+
+/* ================= 流程 ================= */
+function save() { if (S && !S.done) store.set(SAVE_KEY, S); }
+
+function personaFace(id) {
+  const head = '<circle cx="32" cy="34" r="24" fill="#f1c7a0"/>';
+  const eyes = '<circle cx="24" cy="33" r="2.6" fill="#222"/><circle cx="40" cy="33" r="2.6" fill="#222"/>';
+  const smile = '<path d="M24 44 Q32 51 40 44" stroke="#7a2e1d" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
+  if (id === 'office') return head + '<path d="M9 30 Q9 8 32 9 Q55 8 55 30 Q50 18 32 18 Q14 18 9 30" fill="#2b2b2b"/>' + eyes + smile + '<path d="M28 58 l4 -6 4 6 -4 6z" fill="var(--acc)"/>';
+  if (id === 'student') return head + '<path d="M8 26 Q10 6 32 6 Q54 6 56 26 Z" fill="#4fb4ff"/><path d="M30 24 H62 Q60 30 44 30 H30 Z" fill="#2a7fc0"/>' + eyes + smile;
+  if (id === 'engineer') return head + '<path d="M9 30 Q8 8 32 8 Q56 8 55 30 Q46 14 32 16 Q18 14 9 30" fill="#5a3a22"/><rect x="15" y="27" width="14" height="11" rx="2" fill="none" stroke="#222" stroke-width="2.5"/><rect x="35" y="27" width="14" height="11" rx="2" fill="none" stroke="#222" stroke-width="2.5"/><path d="M29 32 h6" stroke="#222" stroke-width="2.5"/>' + eyes + '<path d="M25 46 H39" stroke="#7a2e1d" stroke-width="2.8" stroke-linecap="round"/>';
+  if (id === 'retiree') return head + '<path d="M8 32 Q6 14 18 14 M56 32 Q58 14 46 14" stroke="#e6e6e6" stroke-width="7" fill="none" stroke-linecap="round"/>' + eyes + '<path d="M20 26 h8 M36 26 h8" stroke="#e6e6e6" stroke-width="3" stroke-linecap="round"/>' + smile;
+  if (id === 'rich') return head + '<path d="M9 28 Q12 6 32 7 Q52 6 55 28 Q50 12 30 16 Q16 18 9 28" fill="#d9a420"/><rect x="14" y="27" width="16" height="9" rx="4" fill="#111"/><rect x="34" y="27" width="16" height="9" rx="4" fill="#111"/><path d="M30 31 h4" stroke="#111" stroke-width="2"/>' + smile + '<path d="M20 58 Q32 64 44 58" stroke="var(--warn)" stroke-width="3" fill="none"/>';
+  return head + eyes + smile;
+}
+
+/* ================= 闖關模式 ================= */
+const STAR = on => '<svg viewBox="0 0 24 24" class="' + (on ? 'on' : '') + '" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="' + (on ? '#ffd23f' : '#3a4049') + '"/></svg>';
+const starsHtml = n => [0, 1, 2].map(i => STAR(i < n)).join('');
+const stageProg = () => store.get(STAGE_KEY) || {};
+const stageStarTotal = () => Object.values(stageProg()).reduce((a, b) => a + b, 0);
+const thText = (st, i) => {
+  const v = (st.th[i] * 100).toFixed(0) + '%';
+  if (st.metric === 'rank') return i ? '排行榜第一，且報酬率 ≥ ' + v : '排行榜第一名';
+  if (st.metric === 'vsRival') return '贏老王 ' + (i ? '≥ ' + v : '');
+  if (st.metric === 'vsIdx') return '贏大盤 ≥ ' + v;
+  return '報酬率 ≥ ' + (st.th[i] > 0 ? '+' : '') + v + (i === 0 && st.req === 'div' ? '，且領到股利' : '');
+};
+function stageMetric() {
+  const st = STAGES[S.stage - 1], ret = myR() - 1;
+  if (st.metric === 'vsRival') return ret - (rvR() - 1);
+  if (st.metric === 'vsIdx') return ret - idxRet();
+  return ret;
+}
+function stageStars(rank) {
+  const st = STAGES[S.stage - 1], ret = myR() - 1, m = stageMetric();
+  if (st.metric === 'rank') return rank === 1 ? 1 + (ret >= st.th[1]) + (ret >= st.th[2]) : 0;
+  if (st.req === 'div' && !S.f.div) return 0;
+  return st.th.filter(t => st.metric === 'vsRival' && t === 0 ? m > 0 : m >= t).length;
+}
+function stageGoalHtml() {
+  const st = STAGES[S.stage - 1], m = stageMetric();
+  const rank = ranking().findIndex(r => r.id === 'me') + 1;
+  const now = stageStars(rank);
+  const cur = st.metric === 'rank' ? '目前第 ' + rank + ' 名，報酬 ' + pct(myR() - 1, 1) : '目前 ' + pct(m, 1) + (st.req === 'div' ? (S.f.div ? '，已領股利' : '，還沒領到股利') : '');
+  return [0, 1, 2].map(i => '<li class="' + (now > i ? 'ok' : '') + '"><i>' + (now > i ? '✓' : '') + '</i><span>' + '★'.repeat(i + 1) + ' ' + esc(thText(st, i)) + '</span><b></b></li>').join('') +
+    '<li><i style="border:0"></i><span style="color:var(--dim)">' + esc(cur) + ' ・ 剩 ' + (LEN - S.day) + ' 天</span><b></b></li>';
+}
+
+function showMap() {
+  const prog = stageProg();
+  $('dlg').innerHTML =
+    '<h2>闖關模式</h2><p>每一關都有不同的市場情境和目標。過關（1 星以上）才能解鎖下一關。目前 ' + stageStarTotal() + ' / 30 星。</p>' +
+    '<div class="map">' + STAGES.map((st, i) => {
+      const n = i + 1, stars = prog[n] || 0, open = n === 1 || (prog[n - 1] || 0) >= 1;
+      return '<button class="node' + (open ? '' : ' locked') + (stars ? ' clear' : '') + '" data-n="' + n + '"' + (open ? '' : ' aria-disabled="true"') + '><span class="no num">' + n + '</span><b>' + esc(st.name) + '</b><small>' + esc(open ? st.desc : '過了第 ' + (n - 1) + ' 關才能挑戰') + '</small><span class="stars">' + starsHtml(stars) + '</span></button>';
+    }).join('') + '</div>' +
+    '<div class="acts"><button id="back" class="ghost">返回</button></div>';
+  $('ov').hidden = false;
+  document.querySelectorAll('.node').forEach(b => b.onclick = () => {
+    if (b.classList.contains('locked')) { beep(220, 140, 'square', .04); return; }
+    showStageIntro(+b.dataset.n);
+  });
+  $('back').onclick = showStart;
+  const first = [...document.querySelectorAll('.node:not(.locked)')].pop();
+  if (first) first.focus();
+}
+
+function showStageIntro(n) {
+  const st = STAGES[n - 1], best = stageProg()[n] || 0;
+  const P = personaOf('office');
+  $('dlg').innerHTML =
+    '<p>第 ' + n + ' 關 ・ ' + st.len + ' 個交易日 ・ 本金 ' + fmtN(P.cap / 10000) + ' 萬</p><h2>' + esc(st.name) + '</h2><p>' + esc(st.desc) + '</p>' +
+    '<div class="goal"><b>目標：' + esc(st.goal) + '</b>' + [0, 1, 2].map(i => '<div>' + starsHtml(i + 1).replace(/<svg/g, '<svg style="width:18px;height:18px"') + ' ' + esc(thText(st, i)) + '</div>').join('') + '</div>' +
+    (best ? '<p>最佳成績：' + starsHtml(best) + '</p>' : '') +
+    '<div class="acts"><button id="play">開始挑戰</button><button id="back" class="ghost">關卡地圖</button></div>';
+  $('ov').hidden = false;
+  $('play').onclick = () => startStage(n);
+  $('back').onclick = showMap;
+  $('play').focus();
+}
+
+function startStage(n) {
+  setTimeout(() => tutorial(), 0);
+  const st = STAGES[n - 1];
+  S = newGame('office', st);
+  shownEq = null;
+  addNews('第 ' + n + ' 關「' + st.name + '」開始！目標：' + st.goal, 'hot');
+  $('ov').hidden = true;
+  save(); render();
+  jingle([523, 659, 784, 1047]);
+  $('next').focus();
+}
+
+function endStage(rank) {
+  const n = S.stage, st = STAGES[n - 1], stars = stageStars(rank);
+  const prog = stageProg(), prev = prog[n] || 0;
+  if (stars > prev) { prog[n] = stars; store.set(STAGE_KEY, prog); }
+  const c0 = career(), lv0 = levelOf(c0.xp), xp = 30 + stars * 40;
+  const c1 = {xp: c0.xp + xp, seasons: c0.seasons, ach: Array.from(new Set(c0.ach.concat(S.ach)))};
+  store.set(CAREER_KEY, c1);
+  const lv1 = levelOf(c1.xp);
+  const ret = myR() - 1, ir = idxRet(), rr = rvR() - 1;
+  const pass = stars > 0;
+  $('dlg').innerHTML =
+    '<p>第 ' + n + ' 關 ・ ' + esc(st.name) + (stars > prev && prev ? ' ・ 刷新紀錄！' : '') + '</p>' +
+    '<div id="grade" class="' + (pass ? 'up' : 'down') + '">' + (pass ? (stars === 3 ? '完美過關！' : '過關！') : '挑戰失敗') + '</div>' +
+    '<div class="bigstars">' + starsHtml(stars) + '</div>' +
+    '<p>' + esc(pass ? (n < STAGES.length ? '下一關「' + STAGES[n].name + '」已解鎖。' : '你破完所有關卡了，真正的股市傳說！') : '目標是「' + st.goal + '」，再試一次吧！') + '　經驗值 +' + xp + (lv1 > lv0 ? '，升級到 Lv' + (lv1 + 1) + '！' : '') + '</p>' +
+    '<div class="res">' +
+      '<div><span>你的報酬</span><b class="num ' + cls(ret) + '">' + pct(ret) + '</b></div>' +
+      '<div><span>大盤報酬</span><b class="num ' + cls(ir) + '">' + pct(ir) + '</b></div>' +
+      '<div><span>老王報酬</span><b class="num ' + cls(rr) + '">' + pct(rr) + '</b></div>' +
+      '<div><span>排行榜</span><b class="num">第 ' + rank + ' 名 / 6</b></div>' +
+    '</div>' +
+    '<div id="eqbox"><canvas id="eq" aria-label="資產曲線：你、老王與大盤"></canvas></div>' +
+    '<p class="lesson">' + esc(pickOne(LESSONS)) + '</p>' +
+    '<div class="acts">' + (pass && n < STAGES.length ? '<button id="nextst">下一關</button>' : '') + '<button id="retry"' + (pass && n < STAGES.length ? ' class="ghost"' : '') + '>再挑戰一次</button><button id="tomap" class="ghost">關卡地圖</button><button id="shareBtn" class="ghost">分享成績圖</button><button id="review" class="ghost">回頭看線圖</button></div>';
+  $('banner').className = '';
+  $('ov').hidden = false;
+  drawEq();
+  if ($('nextst')) $('nextst').onclick = () => showStageIntro(n + 1);
+  $('retry').onclick = () => startStage(n);
+  $('tomap').onclick = showMap;
+  $('shareBtn').onclick = () => shareFromGame(pass ? (stars === 3 ? '完美過關' : '過關') : '挑戰失敗', stars);
+  $('review').onclick = () => { $('ov').hidden = true; };
+  ($('nextst') || $('retry')).focus();
+  if (pass) { confetti(stars * 80); jingle(stars === 3 ? [784, 988, 1175, 1568, 2093] : [784, 988, 1175]); }
+  else jingle([523, 440, 349]);
+}
+
+function careerPanel(c) {
+  const lv = levelOf(c.xp), next = LV_XP[lv + 1];
+  const w = next ? (c.xp - LV_XP[lv]) / (next - LV_XP[lv]) * 100 : 100;
+  return '<div class="career"><div class="lv">Lv' + (lv + 1) + '<small>等級</small></div><b>' + esc(LV_TITLE[lv]) + '</b><span>經驗值 ' + fmtN(c.xp) + (next ? ' / ' + fmtN(next) : '（已滿級）') + ' ・ 已玩 ' + c.seasons + ' 季 ・ 成就收藏 ' + c.ach.length + ' / ' + ACH.length + '</span><div class="lvbar"><i style="width:' + w + '%"></i></div></div>';
+}
+
+function showPersona() {
+  const c = career(), lv = levelOf(c.xp);
+  $('dlg').innerHTML =
+    '<h2>選擇你的角色</h2><p>每個角色的本金和能力都不一樣。升級可以解鎖更多角色。</p>' +
+    '<div class="picks">' + PERSONAS.map(p => {
+      const lock = lv < p.lv;
+      return '<button class="pick' + (lock ? ' locked' : '') + '" data-id="' + p.id + '"' + (lock ? ' aria-disabled="true"' : '') + '><svg viewBox="0 0 64 64" style="height:96px;margin-top:12px" aria-hidden="true">' + personaFace(p.id) + '</svg><div><b>' + esc(p.name) + '</b><span class="cap num">本金 ' + fmtN(p.cap / 10000) + ' 萬</span><span>' + esc(p.desc) + '</span>' + (lock ? '<span class="lock">Lv' + (p.lv + 1) + '「' + esc(LV_TITLE[p.lv]) + '」解鎖</span>' : '') + '</div></button>';
+    }).join('') + '</div>' +
+    '<div class="acts" style="margin-top:18px"><button id="back" class="ghost">返回</button></div>';
+  $('ov').hidden = false;
+  document.querySelectorAll('.pick').forEach(b => b.onclick = () => {
+    if (b.classList.contains('locked')) { beep(220, 140, 'square', .04); return; }
+    startNew(b.dataset.id);
+  });
+  $('back').onclick = showStart;
+  document.querySelector('.pick:not(.locked)').focus();
+}
+
+function startNew(pid) {
+  S = newGame(typeof pid === 'string' ? pid : 'office');
+  shownEq = null;
+  addNews('你選擇了「' + personaOf(S.persona).name + '」，本金 ' + fmtN(S.cap) + ' 元。隔壁的老王說要跟你比賽。');
+  $('ov').hidden = true;
+  save();
+  render();
+  jingle([523, 659, 784]);
+  $('next').focus();
+  tutorial();
+}
+
+/* ================= 挑戰碼對戰 ================= */
+function startChallenge(code) {
+  S = newGame('office', null, code);
+  shownEq = null;
+  addNews('挑戰碼 ' + code + '：拿到同一組代碼的人，玩的是一模一樣的行情。固定使用上班族、本金 200 萬。');
+  $('ov').hidden = true;
+  save();
+  render();
+  jingle([523, 659, 784, 1046]);
+  $('next').focus();
+  tutorial();
+}
+
+function showChallenge(pre) {
+  const hist = store.get(CH_KEY) || {};
+  const recent = Object.entries(hist).sort((a, b) => b[1].t - a[1].t).slice(0, 6);
+  $('dlg').innerHTML =
+    '<h2>挑戰碼對戰</h2>' +
+    '<p>同一組挑戰碼＝同一盤行情：股價、新聞、人生事件、抽卡選項全部一樣。把代碼丟到班上群組，看誰的報酬率最高！固定使用上班族、本金 200 萬、60 天。</p>' +
+    '<div class="codein"><input id="code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="輸入代碼" aria-label="挑戰碼" value="' + esc(pre || '') + '"><button id="chgo" class="primary" style="padding:0 26px;background:var(--acc);color:#04111c;font-weight:900">開始挑戰</button></div>' +
+    (recent.length ? '<p style="margin:0 0 8px">你玩過的挑戰（點一下再挑戰）</p><ul class="chlist">' + recent.map(([c, r]) =>
+      '<li><button data-c="' + esc(c) + '"><b>' + esc(c) + '</b><span class="num ' + cls(r.best) + '">最佳 ' + pct(r.best) + '</span></button></li>').join('') + '</ul>' : '') +
+    '<div class="acts"><button id="chnew">產生新的挑戰碼</button><button id="chback" class="ghost">返回</button></div>';
+  $('ov').hidden = false;
+  const go = () => {
+    const c = cleanCode($('code').value);
+    if (c.length < 3) { $('code').focus(); $('code').style.borderColor = 'var(--up)'; return; }
+    startChallenge(c);
+  };
+  $('chgo').onclick = go;
+  $('code').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('code').oninput = () => { $('code').style.borderColor = ''; };
+  $('chnew').onclick = () => { $('code').value = newCode(); $('code').focus(); };
+  $('chback').onclick = showStart;
+  document.querySelectorAll('.chlist button').forEach(b => b.onclick = () => startChallenge(b.dataset.c));
+  $('code').focus();
+}
+
+const shareUrl = code => /^https?:/.test(location.protocol) ? location.origin + location.pathname + (code ? '?c=' + code : '') : '';
+
+/* ================= 成績分享圖 ================= */
+function shareCard(o) {
+  const W = 1080, H = 1350, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const UP = '#ff4b4b', DN = '#1fc46a', DIM = '#98a1ac', INK = '#eef0f3', WARN = '#ffd23f';
+  const col = v => v > 0 ? UP : v < 0 ? DN : INK;
+  const F = (w, px) => w + ' ' + px + 'px "Noto Sans TC", sans-serif';
+  const N = (w, px) => w + ' ' + px + 'px Rubik, "Noto Sans TC", sans-serif';
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#171b22'); bg.addColorStop(1, '#0b0c0f');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // 背景 K 棒裝飾
+  g.globalAlpha = .08;
+  let p = 700;
+  for (let i = 0; i < 36; i++) { const o = p; p += (Math.sin(i * 1.7) + Math.cos(i * .9)) * 26; g.fillStyle = p < o ? UP : DN; g.fillRect(20 + i * 29, Math.min(o, p) - 40, 18, Math.abs(o - p) + 30); }
+  g.globalAlpha = 1;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = WARN; g.font = F(900, 40); g.fillText(o.title, 72, 112);
+  g.fillStyle = DIM; g.font = F(500, 30); g.fillText(o.sub, 72, 160);
+  g.fillStyle = col(o.ret); g.font = F(900, 120); g.fillText(o.grade, 66, 320);
+  if (o.stars != null) {
+    for (let i = 0; i < 3; i++) {
+      const cx = 760 + i * 96, cy = 270, on = i < o.stars;
+      g.beginPath();
+      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 19 : 42; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+      g.closePath(); g.fillStyle = on ? WARN : '#2b3038'; g.fill();
+    }
+  }
+  g.fillStyle = DIM; g.font = F(500, 32); g.fillText(o.retLabel || '報酬率', 72, 400);
+  g.fillStyle = col(o.ret); g.font = N(700, 150); g.fillText(o.big || pct(o.ret), 64, 540);
+  // 數據格
+  o.stats.slice(0, 4).forEach(([k, v, vc], i) => {
+    const x = 72 + (i % 2) * 476, y = 590 + Math.floor(i / 2) * 150;
+    rr(x, y, 460, 132, 22); g.fillStyle = '#22262d'; g.fill();
+    g.fillStyle = DIM; g.font = F(500, 28); g.fillText(k, x + 28, y + 48);
+    g.fillStyle = vc || INK; g.font = N(700, 50); g.fillText(v, x + 28, y + 108);
+  });
+  // 資產曲線
+  const cy0 = 910, ch = 220, cx0 = 72, cw = W - 144;
+  rr(cx0, cy0, cw, ch + 60, 22); g.fillStyle = '#14171c'; g.fill();
+  const all = o.series.flatMap(x => x.d);
+  if (all.length > 1) {
+    let lo = Math.min(0, ...all), hi = Math.max(0, ...all); const pd = (hi - lo) * .12 || .01; lo -= pd; hi += pd;
+    const yy = v => cy0 + 30 + (hi - v) / (hi - lo) * ch;
+    g.strokeStyle = '#2b3038'; g.setLineDash([8, 8]); g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx0 + 20, yy(0)); g.lineTo(cx0 + cw - 20, yy(0)); g.stroke(); g.setLineDash([]);
+    o.series.forEach(se => {
+      g.strokeStyle = se.c; g.lineWidth = se.w || 4; g.beginPath();
+      se.d.forEach((v, i) => { const x = cx0 + 20 + i / Math.max(1, se.d.length - 1) * (cw - 40); i ? g.lineTo(x, yy(v)) : g.moveTo(x, yy(v)); });
+      g.stroke();
+    });
+    let lx = cx0 + 28;
+    o.series.forEach(se => { g.fillStyle = se.c; g.fillRect(lx, cy0 + 22, 26, 6); g.font = F(500, 24); g.fillText(se.l, lx + 34, cy0 + 32); lx += 60 + g.measureText(se.l).width; });
+  }
+  // 底部邀請
+  rr(72, 1210, W - 144, 90, 22); g.fillStyle = o.code ? WARN : '#22262d'; g.fill();
+  g.textAlign = 'center';
+  g.fillStyle = o.code ? '#1b1500' : INK; g.font = F(900, 38);
+  g.fillText(o.code ? '挑戰碼 ' + o.code + '　敢不敢跟我比？' : o.invite, W / 2, 1268);
+  return c.toDataURL('image/png');
+}
+
+function openShare(o) {
+  const url = shareCard(o);
+  $('shareImg').src = url;
+  const link = o.code ? shareUrl(o.code) : shareUrl();
+  const text = o.text + (link ? '\n' + link : '');
+  $('shareActs').innerHTML = '<button id="shDl">下載圖片</button>' + (navigator.share ? '<button id="shNative" class="ghost">分享</button>' : '') + '<button id="shCopy" class="ghost">複製文字' + (link ? '和連結' : '') + '</button><button id="shClose" class="ghost">關閉</button>';
+  $('shareMsg').textContent = o.code ? '朋友打開連結（或在「挑戰碼對戰」輸入 ' + o.code + '）就能玩同一盤。' : '';
+  $('share').hidden = false;
+  $('shDl').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = 'stock-game-result.png'; a.click(); };
+  if ($('shNative')) $('shNative').onclick = async () => {
+    try {
+      const file = new File([await (await fetch(url)).blob()], 'stock-game-result.png', {type: 'image/png'});
+      if (navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], text});
+      else await navigator.share({text});
+    } catch {}
+  };
+  $('shCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(text).then(() => { $('shareMsg').textContent = '已複製，貼到群組吧！'; }, () => {}); };
+  $('shClose').onclick = () => { $('share').hidden = true; };
+  $('shDl').focus();
+}
+
+function shareFromGame(gradeTxt, stars) {
+  const ret = myR() - 1, ir = idxRet(), rr = rvR() - 1;
+  const rank = ranking().findIndex(r => r.id === 'me') + 1;
+  const mode = S.stage ? '闖關 第 ' + S.stage + ' 關「' + STAGES[S.stage - 1].name + '」' : S.code ? '挑戰碼對戰 ・ ' + LEN + ' 天' : '自由模式 ・ ' + personaOf(S.persona).name + ' ・ ' + LEN + ' 天';
+  openShare({
+    title: '股海六十天', sub: mode, grade: gradeTxt, ret, stars, code: S.code,
+    stats: [['老王報酬', pct(rr), rr > 0 ? '#ff4b4b' : rr < 0 ? '#1fc46a' : null], ['大盤報酬', pct(ir), ir > 0 ? '#ff4b4b' : ir < 0 ? '#1fc46a' : null], ['排行榜', '第 ' + rank + ' 名 / 6'], [ret > rr ? '對老王' : '輸給老王', (ret > rr ? '贏 ' : '差 ') + (Math.abs(ret - rr) * 100).toFixed(1) + '%', ret > rr ? '#ffd23f' : null]],
+    series: [{d: S.rival.eq.map(v => v / CAPITAL - 1), c: '#98a1ac', l: '老王', w: 3}, {d: S.idx.bars.slice(HIST - 1).map(b => b.c / S.idx.bars[HIST - 1].c - 1), c: '#4fb4ff', l: '大盤', w: 3}, {d: S.eq.map(v => v / S.cap - 1), c: '#ffd23f', l: '你', w: 6}],
+    invite: '來挑戰我！',
+    text: '我在「股海六十天」' + mode + '拿到「' + gradeTxt + '」，報酬率 ' + pct(ret) + (S.code ? '，挑戰碼 ' + S.code + '，敢不敢跟我比？' : '！')
+  });
+}
+
+/* ================= 新手教學 ================= */
+const TUT = [
+  ['#board', '這是日 K 線', '每根 K 棒代表一天：<b class="up">紅色</b>是收漲、<b class="down">綠色</b>是收跌。三條彩色線是 5、20、60 日均線，下面是成交量。滑鼠移上去可以看每天的價格。'],
+  ['#list', '五檔股票', '點一下切換要看的股票（也可以按 1～5）。每檔個性不同：有的穩穩配息，有的暴漲暴跌。'],
+  ['#order', '下單', '輸入張數，按「買進」或「賣出」，以今天的收盤價成交。手續費和證交稅會自動扣掉。'],
+  ['#next', '推進一天', '按「下一天」（或 Enter），市場就會走一天，看看你的股票漲還是跌。'],
+  ['#guess', '猜明天大盤', '推進前可以先猜大盤漲或跌。猜對有獎金，連勝越多獎金越多。'],
+  ['#feed', '新聞快訊', '新聞會影響股價，但要小心：有些是網路謠言，過幾天會被澄清。'],
+  ['#rival', '你的對手：老王', '老王跟你同時開始，最後報酬率高的人贏。排行榜上還有其他四位投資人，拿下第一名吧！']
+];
+let tutI = -1;
+function tutorial(force, at) {
+  if (!force && (store.get(TUT_KEY) || TEST)) return;
+  stopAuto();
+  tutI = at || 0;
+  $('coach').hidden = false;
+  tutShow();
+}
+function tutEnd() {
+  $('coach').hidden = true; tutI = -1;
+  store.set(TUT_KEY, true);
+  $('next').focus();
+}
+function tutShow() {
+  const [sel, title, text] = TUT[tutI];
+  const el = document.querySelector(sel);
+  if (!el || !el.offsetParent) { if (++tutI < TUT.length) tutShow(); else tutEnd(); return; }
+  el.scrollIntoView({block: 'nearest'});
+  const last = tutI === TUT.length - 1;
+  $('cbub').innerHTML = '<small>新手教學 ' + (tutI + 1) + ' / ' + TUT.length + '</small><h3>' + esc(title) + '</h3><p>' + text + '</p>' +
+    '<div class="acts"><button id="tutNext">' + (last ? '開始玩！' : '下一步') + '</button>' + (tutI ? '<button id="tutPrev" class="ghost">上一步</button>' : '') + (last ? '' : '<button id="tutSkip" class="ghost">跳過</button>') + '</div>';
+  $('tutNext').onclick = () => { if (last) tutEnd(); else { tutI++; tutShow(); } };
+  if ($('tutPrev')) $('tutPrev').onclick = () => { tutI--; tutShow(); };
+  if ($('tutSkip')) $('tutSkip').onclick = tutEnd;
+  requestAnimationFrame(tutPlace);
+  $('tutNext').focus();
+}
+function tutPlace() {
+  if (tutI < 0) return;
+  const el = document.querySelector(TUT[tutI][0]);
+  const r = el.getBoundingClientRect(), pad = 6, vw = innerWidth, vh = innerHeight;
+  const top = Math.max(4, r.top - pad), left = Math.max(4, r.left - pad);
+  const bottom = Math.min(vh - 4, r.bottom + pad), right = Math.min(vw - 4, r.right + pad);
+  Object.assign($('hole').style, {top: top + 'px', left: left + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px'});
+  const b = $('cbub'), bw = b.offsetWidth, bh = b.offsetHeight;
+  let by;
+  if (vh - bottom > bh + 16) by = bottom + 12;
+  else if (top > bh + 16) by = top - bh - 12;
+  else by = Math.min(vh - bh - 12, top + 16);
+  let bx = r.left + r.width / 2 - bw / 2;
+  if (vh - bottom <= bh + 16 && top <= bh + 16) bx = r.width > vw * .5 ? left + 16 : (vw - right > bw + 16 ? right + 12 : left - bw - 12);
+  b.style.top = Math.max(12, by) + 'px';
+  b.style.left = Math.min(vw - bw - 12, Math.max(12, bx)) + 'px';
+}
+addEventListener('resize', () => requestAnimationFrame(tutPlace));
+
+function grade(ret, ir) {
+  if (ret >= .3) return ['股神降臨', '六十天賺三成，巴菲特都想跟你請教。'];
+  if (ret >= .15) return ['波段高手', '抓得住趨勢、也守得住獲利。'];
+  if (ret <= 0 && ret - ir >= .05) return ['抗跌高手', '大盤重挫，你卻守住了資產。會保本也是一種實力。'];
+  if (ret > 0 && ret >= ir) return ['穩健投資人', '賺錢又贏過大盤，這才是真本事。'];
+  if (ret > 0) return ['小有斬獲', '有賺錢，但其實買大盤躺著會更多。'];
+  if (ret > -.1) return ['繳點學費', '虧得不多，回頭看看哪一筆最傷。'];
+  return ['套房住戶', '市場這次教了你一課，下次記得停損。'];
+}
+
+function endGame() {
+  stopAuto();
+  Object.entries(S.hold).forEach(([id, h]) => { if (h.sh) exec(id, -h.sh, true); });
+  if (S.loan) { S.cash -= S.loan; S.loan = 0; }
+  S.quests.forEach(q => { if (!q.st) q.st = -1; });
+  S.eq[S.eq.length - 1] = S.cash;
+  const rv = rivalEq();
+  if (S.cash / S.cap > rv / CAPITAL) achieve('rival');
+  const finalRank = ranking().findIndex(r => r.id === 'me') + 1;
+  if (finalRank === 1) achieve('champ');
+  S.done = true;
+  store.del(SAVE_KEY);
+  render();
+  if (S.stage) { endStage(finalRank); return; }
+  const eq = S.cash, ret = eq / S.cap - 1, ir = idxRet(), rr = rv / CAPITAL - 1;
+  const [g, gsub] = grade(S.persona === 'rich' ? ret - .05 : ret, ir);
+  // 生涯經驗值
+  const c0 = career(), lv0 = levelOf(c0.xp);
+  const xp = 100 + Math.max(0, Math.round(ret * 1000)) + 50 * S.quests.filter(q => q.st === 1).length + 20 * (6 - finalRank) + 15 * S.ach.length;
+  const c1 = {xp: c0.xp + xp, seasons: c0.seasons + 1, ach: Array.from(new Set(c0.ach.concat(S.ach)))};
+  store.set(CAREER_KEY, c1);
+  const lv1 = levelOf(c1.xp);
+  const unlocked = PERSONAS.filter(p => p.lv > lv0 && p.lv <= lv1);
+  const closed = S.trades.filter(t => t.closed);
+  const wins = closed.filter(t => t.g > 0).length;
+  const bestT = closed.reduce((a, t) => t.g > (a ? a.g : -Infinity) ? t : a, null);
+  let peak = -Infinity, mdd = 0;
+  S.eq.forEach(v => { peak = Math.max(peak, v); mdd = Math.max(mdd, (peak - v) / peak); });
+  const best = store.get(BEST_KEY);
+  const isNew = best == null || ret > best;
+  if (isNew) store.set(BEST_KEY, ret);
+  const beatRival = eq / S.cap > rv / CAPITAL;
+  let chLine = '';
+  if (S.code) {
+    const h = store.get(CH_KEY) || {}, prevB = h[S.code] ? h[S.code].best : null;
+    h[S.code] = {best: prevB == null ? ret : Math.max(prevB, ret), t: Date.now()};
+    store.set(CH_KEY, h);
+    chLine = '<p>挑戰碼 <span class="codetag">' + esc(S.code) + '</span>　' + (prevB == null ? '第一次挑戰這盤' : ret > prevB ? '刷新這盤的最佳成績！' : '這盤的最佳成績 ' + esc(pct(prevB))) + '。把代碼傳給朋友，看誰賺得多！</p>';
+  }
+  $('dlg').innerHTML =
+    '<p>六十個交易日結束，所有部位已依收盤價結算' + (isNew ? ' ・ 新紀錄！' : ' ・ 最佳紀錄 ' + esc(pct(best))) + '</p>' +
+    '<div id="grade" class="' + cls(ret) + '">' + esc(g) + '</div>' +
+    chLine + '<p>' + esc(gsub) + ' ' + (beatRival ? '而且你贏了老王！他說要回家重新研究均線。' : '老王贏了你，他說要請你吃飯（用你的錢）。') + '</p>' +
+    '<p style="color:var(--warn);font-weight:700;margin:0 0 6px">獲得經驗值 +' + fmtN(xp) + (lv1 > lv0 ? '　升級了！Lv' + (lv1 + 1) + '「' + esc(LV_TITLE[lv1]) + '」' : '') + (unlocked.length ? '　解鎖新角色：' + esc(unlocked.map(p => p.name).join('、')) : '') + '</p>' +
+    careerPanel(c1) +
+    '<div class="res">' +
+      '<div><span>最終資產</span><b class="num ' + cls(ret) + '">' + fmtN(eq) + '</b></div>' +
+      '<div><span>你的報酬</span><b class="num ' + cls(ret) + '">' + pct(ret) + '</b></div>' +
+      '<div><span>老王報酬</span><b class="num ' + cls(rr) + '">' + pct(rr) + '</b></div>' +
+      '<div><span>大盤報酬</span><b class="num ' + cls(ir) + '">' + pct(ir) + '</b></div>' +
+      '<div><span>平倉勝率</span><b class="num">' + (closed.length ? Math.round(wins / closed.length * 100) + '%' : '—') + '</b></div>' +
+      '<div><span>最大回檔</span><b class="num">' + pct(-mdd, 1) + '</b></div>' +
+      '<div><span>最賺的一筆</span><b class="num ' + (bestT ? cls(bestT.g) : '') + '" style="font-size:16px">' + (bestT ? esc(stockDef(bestT.id).name) + ' ' + fmtS(bestT.g) : '—') + '</b></div>' +
+      '<div><span>最終排名</span><b class="num">第 ' + finalRank + ' 名 / 6</b></div>' +
+      '<div><span>任務完成</span><b class="num">' + S.quests.filter(q => q.st === 1).length + ' / 3</b></div>' +
+    '</div>' +
+    '<div id="eqbox"><canvas id="eq" aria-label="資產曲線：你、老王與大盤"></canvas></div>' +
+    '<p style="margin:0 0 8px;color:var(--dim)">成就 ' + S.ach.length + ' / ' + ACH.length + '</p>' +
+    '<div class="badges">' + ACH.map(a => '<span class="' + (S.ach.includes(a.id) ? 'got' : '') + '" title="' + esc(a.d) + '">' + esc(a.t) + '</span>').join('') + '</div>' +
+    '<p class="lesson">' + esc(pickOne(LESSONS)) + '</p>' +
+    '<div class="acts"><button id="shareBtn" style="background:var(--warn);color:#1b1500">分享成績圖</button><button id="again" class="ghost">再玩一季</button><button id="review" class="ghost">回頭看線圖</button></div>';
+  $('banner').className = '';
+  $('ov').hidden = false;
+  drawEq();
+  $('again').textContent = S.code ? '再挑戰同一盤' : '再玩一季（' + personaOf(S.persona).name + '）';
+  const lastP = S.persona, lastC = S.code;
+  $('again').onclick = () => lastC ? startChallenge(lastC) : startNew(lastP);
+  $('shareBtn').onclick = () => shareFromGame(g);
+  if (!lastC) $('review').insertAdjacentHTML('beforebegin', '<button id="tochal" class="ghost">挑戰碼對戰</button>');
+  if ($('tochal')) $('tochal').onclick = () => showChallenge();
+  $('review').insertAdjacentHTML('afterend', '<button id="swap" class="ghost">換角色</button>');
+  $('swap').onclick = showPersona;
+  $('review').onclick = () => { $('ov').hidden = true; };
+  $('shareBtn').focus();
+  if (ret > 0 || lv1 > lv0) confetti(200);
+  if (lv1 > lv0) toast('升級！Lv' + (lv1 + 1) + '「' + LV_TITLE[lv1] + '」', unlocked.length ? '解鎖新角色：' + unlocked.map(p => p.name).join('、') : '繼續累積經驗值', 'trophy');
+  jingle(ret > 0 ? [784, 988, 1175, 1568] : [523, 440, 349]);
+}
+
+function drawEq() {
+  const c = $('eq'), W = c.clientWidth, H = c.clientHeight, dpr = window.devicePixelRatio || 1;
+  c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const me = S.eq.map(v => v / S.cap - 1);
+  const rv = S.rival.eq.map(v => v / CAPITAL - 1);
+  const ib = S.idx.bars, base = ib[HIST - 1].c;
+  const ix = ib.slice(HIST - 1).map(b => b.c / base - 1);
+  const all = me.concat(ix, rv, [0]);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pd = (hi - lo) * .12 || .01; lo -= pd; hi += pd;
+  const padL = 12, padR = 96, padT = 16, padB = 16;
+  const x = i => padL + i / LEN * (W - padL - padR);
+  const y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+  g.strokeStyle = C.Line; g.setLineDash([4, 4]);
+  g.beginPath(); g.moveTo(padL, y(0)); g.lineTo(W - padR, y(0)); g.stroke(); g.setLineDash([]);
+  g.font = '13px "Noto Sans TC", sans-serif';
+  const series = [[ix, C.Dim, '大盤', 2], [rv, C.M20, '老王', 2], [me, C.Warn, '你', 3]];
+  const labels = series.map(([arr, col, lab]) => ({lab, col, v: arr[arr.length - 1], ly: y(arr[arr.length - 1])})).sort((a, b) => a.ly - b.ly);
+  for (let i = 1; i < labels.length; i++) if (labels[i].ly - labels[i - 1].ly < 16) labels[i].ly = labels[i - 1].ly + 16;
+  series.forEach(([arr, col, lab, w]) => {
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath();
+    arr.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v)));
+    g.stroke();
+  });
+  labels.forEach(l => { g.fillStyle = l.col; g.fillText(l.lab + ' ' + pct(l.v, 1), W - padR + 8, l.ly + 4); });
+  g.fillStyle = C.Dim; g.fillText('0%', padL + 2, y(0) - 4);
+}
+
+function showStart() {
+  const saved = store.get(SAVE_KEY);
+  const best = store.get(BEST_KEY);
+  const can = saved && !saved.done;
+  $('dlg').innerHTML =
+    '<div class="life"><svg viewBox="0 0 64 64" aria-hidden="true">' + face(1) + '</svg><div><small>股市老王</small><h2>股海六十天</h2><p>「新來的？60 個交易日，看誰的報酬率高。輸的人請吃飯！」</p></div></div>' +
+    careerPanel(career()) +
+    '<ul class="rules">' +
+      '<li><b>一天一回合</b>按「下一天」推進，以收盤價買賣。看日 K、均線和新聞做判斷。</li>' +
+      '<li><b>投資人排行榜</b>老王、存股阿姨、大學生小明、投顧老師、量化機器人，各有各的招。拿下第一名！</li>' +
+      '<li><b>每日競猜</b>按下一天前猜大盤漲跌，連勝獎金越滾越多。偶爾還會遇到股災或資金狂潮。</li>' +
+      '<li><b>人生抉擇</b>同事報明牌、投顧老師、新股抽籤、半夜的「必崩」貼文……你怎麼選？</li>' +
+      '<li><b>能力卡與任務</b>每 15 天三選一抽卡；完成本季任務可以領獎金。</li>' +
+      '<li><b>角色與等級</b>上班族、大學生、工程師、退休公務員、富二代，玩完一季累積經驗值，升級解鎖新角色。</li>' +
+      '<li><b>新聞有真有假</b>網路謠言過幾天可能被澄清。漲停會蓋章，跌停會讓你心跳加速。</li>' +
+      '<li><b>挑戰碼對戰</b>輸入同一組挑戰碼，大家玩到一模一樣的行情和新聞，比誰的報酬率高。適合全班一起玩！</li>' +
+      '<li><b>當沖模式</b>換個節奏：K 線即時跳動，一天約 3 分鐘，跟老王比當沖損益，經驗值共用。</li>' +
+      '<li><b>鍵盤</b>N／Enter 下一天、B 買、S 賣、U／D 猜漲跌、1～5 切換股票、A 自動播放。</li>' +
+    '</ul>' +
+    '<div class="acts">' +
+      (can ? '<button id="cont">繼續上一局（第 ' + saved.day + ' 天）</button>' : '') +
+      '<button id="go"' + (can ? ' class="ghost"' : '') + '>自由模式（60 天）</button>' +
+      '<button id="stagebtn"' + (can ? ' class="ghost"' : '') + '>闖關模式 ・ ' + stageStarTotal() + ' / 30 星</button>' +
+      '<button id="chbtn" class="ghost">挑戰碼對戰</button>' +
+      '<button id="dtbtn" class="ghost">當沖模式（盤中即時）</button>' +
+    '</div>' +
+    '<p style="margin:16px 0 0;font-size:13px">股票、人物、新聞與行情皆為隨機模擬，與真實公司無關。' + (best != null ? '　最佳紀錄 ' + esc(pct(best)) : '') + '</p>';
+  $('ov').hidden = false;
+  $('go').onclick = showPersona;
+  $('stagebtn').onclick = showMap;
+  $('dtbtn').onclick = () => { location.href = 'daytrade.html'; };
+  $('chbtn').onclick = () => showChallenge();
+  if ($('cont')) $('cont').onclick = () => {
+    S = Object.assign({persona: 'office', cap: CAPITAL, divMul: 1, guessMul: 1}, saved); LEN = S.len || 60; shownEq = null; $('ov').hidden = true; render();
+    if (S.pending === 'card') showCards();
+    else if (S.pending === 'life' && S.life) showLife(S.life);
+  };
+  ($('cont') || $('go')).focus();
+}
+
+function stopAuto() { clearInterval(autoT); autoT = null; $('auto').setAttribute('aria-pressed', 'false'); $('auto').textContent = '自動播放'; }
+function toggleAuto() {
+  if (autoT) { stopAuto(); return; }
+  if (!S || S.done || S.pending) return;
+  $('auto').setAttribute('aria-pressed', 'true'); $('auto').textContent = '停止播放';
+  autoT = setInterval(nextDay, 700);
+}
+
+/* ================= 事件 ================= */
+$('next').onclick = nextDay;
+$('gUp').onclick = () => setGuess(1);
+$('gDn').onclick = () => setGuess(-1);
+$('music').onclick = toggleMusic;
+$('sfx').onclick = toggleSfx;
+$('sfx').setAttribute('aria-pressed', String(sfxOn));
+$('auto').onclick = toggleAuto;
+$('buy').onclick = () => order(1);
+$('sell').onclick = () => order(-1);
+$('qminus').onclick = () => { $('qty').value = Math.max(1, (+$('qty').value || 1) - 1); renderOrderInfo(); };
+$('qplus').onclick = () => { $('qty').value = (+$('qty').value || 0) + 1; renderOrderInfo(); };
+$('qmax').onclick = () => { if (S) { $('qty').value = maxLots(); renderOrderInfo(); } };
+$('qty').addEventListener('input', renderOrderInfo);
+$('help').onclick = () => { if ($('ov').hidden && S && !S.done) tutorial(true); };
+addEventListener('keydown', e => {
+  if (!$('coach').hidden) { if (e.key === 'Escape') tutEnd(); return; }
+  if (!$('share').hidden) { if (e.key === 'Escape') $('share').hidden = true; return; }
+  if (!$('ov').hidden || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'n' || k === 'arrowright' || (k === 'enter' && e.target.tagName !== 'BUTTON')) { e.preventDefault(); nextDay(); }
+  else if (k === 'b') order(1);
+  else if (k === 's') order(-1);
+  else if (k === 'a') toggleAuto();
+  else if (k === 'u') setGuess(1);
+  else if (k === 'd') setGuess(-1);
+  else if (/^[1-5]$/.test(k) && S) { S.sel = STOCKS[+k - 1].id; render(); }
+});
+
+readColors();
+S = newGame();
+render();
+loop();
+showStart();
+{
+  const qc = cleanCode(new URLSearchParams(location.search).get('c'));
+  if (qc.length >= 3) showChallenge(qc);
+}
+
+// 測試用：#demo 快轉到第 40 天、#end 直接看結算、#life 看人生事件
+const hs = location.hash;
+if (hs === '#persona') showPersona();
+if (hs === '#tut' || hs === '#tut3') { startNew('office'); tutorial(true, hs === '#tut3' ? 2 : 0); }
+if (hs === '#chal') showChallenge('K7MQ2');
+if (hs === '#det') {  // 測試：同一挑戰碼，不同操作，行情必須完全相同
+  const run = (code, active) => {
+    startChallenge(code); $('coach').hidden = true;
+    for (let i = 0; i < LEN; i++) {
+      if (S.pending === 'card') takeCard(active ? (i < 20 ? 'tip' : 'short') : 'stop');
+      if (S.pending === 'life') chooseLife(active ? 0 : 1);
+      if (active && S.day % 7 === 1) { S.sel = 'bcdea'[S.day % 5]; $('qty').value = 1; order(S.day % 2 ? 1 : -1); }
+      nextDay();
+    }
+    return JSON.stringify([S.idx.bars.map(b => b.c), STOCKS.map(d => S.st[d.id].bars.map(b => b.c)), S.lifeQ]);
+  };
+  const res = ['DET42', 'AAAAA', 'B7X9Q', 'ZZ123', 'K7MQ2', 'PQRST'].map(c => run(c, false) === run(c, true));
+  document.title = 'DET:' + res.filter(Boolean).length + '/' + res.length + ':' + (run('AAAAA', false) !== run('AAAAB', false) ? 'distinct' : 'COLLIDE');
+}
+if (hs === '#share' || hs === '#chend') {
+  startChallenge('K7MQ2'); $('coach').hidden = true;
+  for (let i = 0; i < LEN; i++) {
+    if (S.pending === 'card') takeCard('calm');
+    if (S.pending === 'life') chooseLife(1);
+    if (S.day === 3) { S.sel = 'b'; $('qty').value = 2; order(1); }
+    if (S.day === 30) { S.sel = 'd'; $('qty').value = 5; order(1); }
+    nextDay();
+  }
+  if (hs === '#share') $('shareBtn').click();
+}
+if (hs === '#map') showMap();
+if (hs === '#stage' || hs === '#stagemid') {
+  startStage(6);
+  for (let i = 0; i < (hs === '#stagemid' ? 12 : LEN); i++) {
+    if (S.pending === 'card') takeCard('calm');
+    if (S.pending === 'life') chooseLife(1);
+    if (S.day === 2) { S.sel = 'a'; $('qty').value = 5; order(1); }
+    if (S.day === 9) { S.sel = 'a'; $('qty').value = 5; order(-1); }
+    if (S.day === 14) { S.sel = 'b'; $('qty').value = 2; order(1); }
+    nextDay();
+  }
+}
+if (hs === '#demo' || hs === '#end' || hs === '#life' || hs === '#big') {
+  S = newGame(hs === '#end' ? 'engineer' : 'student'); $('ov').hidden = true;
+  const plan = {3: ['b', 1, 2], 9: ['d', 1, 5], 20: ['d', -1, 5], 26: ['b', -1, 1], 28: ['e', 1, 10], 33: ['a', 1, 3], 36: ['c', 1, 5]};
+  const stopAt = hs === '#end' ? LEN : hs === '#life' ? 7 : hs === '#big' ? 4 : 40;
+  if (hs === '#life') S.lifeQ = [{day: 7, id: 'tip'}];
+  if (hs === '#big') { S.lifeQ = []; S.sched.push({day: 4, id: null, big: 'crash', t: '黑天鵝！海外大型金融機構倒閉，全球股災爆發', k: -.13, d: 3}); }
+  for (let i = 0; i < stopAt; i++) {
+    if (S.pending === 'card') takeCard(i % 2 ? 'insider' : 'analyst');
+    if (S.pending === 'life') chooseLife(1);
+    S.guess = Math.random() < .5 ? 1 : -1;
+    if (plan[S.day]) { const [id, dir, q] = plan[S.day]; S.sel = id; $('qty').value = q; order(dir); }
+    nextDay();
+  }
+  if (hs !== '#end') { S.sel = 'b'; $('qty').value = 1; render(); }
+  store.del(SAVE_KEY);
+}
+}
+</script>
+</body>
+</html>
